@@ -1,0 +1,28 @@
+{
+  "description": "Says when skills have a newer version. The check runs in the background at most once a day.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/update-skills/scripts/update_skills.py\" notify || python \"${CLAUDE_PLUGIN_ROOT}/skills/update-skills/scripts/update_skills.py\" notify",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/update-skills/scripts/update_skills.py\" notify || python \"${CLAUDE_PLUGIN_ROOT}/skills/update-skills/scripts/update_skills.py\" notify",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
