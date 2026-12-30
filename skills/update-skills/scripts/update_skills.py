@@ -6,6 +6,7 @@ Python 3.9+ and git, nothing else. Nothing is changed on disk except by
 """
 import argparse, contextlib, difflib, hashlib, json, locale, os, re, shutil, stat, subprocess, sys
 import tempfile, time, urllib.parse, urllib.request, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -16,6 +17,7 @@ IGNORE_FILES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 MAX_VERSIONS = 200
 CHECK_EVERY = 20 * 3600
 FRESH = 72 * 3600
+SEARCH_TIME = 240  # seconds given to lost origins at each check; the rest waits for the next one
 
 
 class Stop(Exception):
@@ -230,6 +232,10 @@ POOL = None  # during a check: every repository is downloaded once, however many
 @contextlib.contextmanager
 def shared():
     global POOL
+    for old in Path(tempfile.gettempdir()).glob("update-skills-*"):  # left behind when a check was killed
+        with contextlib.suppress(OSError):
+            if (old / "HEAD").is_file() and time.time() - old.stat().st_mtime > 3600:
+                rmtree(old)
     POOL = {}
     try:
         yield
@@ -250,14 +256,18 @@ def opened(url, ref=None):
             repo.close()
         return
     key = (url, ref)
-    if key not in POOL:
-        try:
-            POOL[key] = Repo(url, ref)
-        except Stop as e:
-            POOL[key] = str(e)
+    fetch(key)
     if isinstance(POOL[key], str):
         raise Stop(POOL[key])
     yield POOL[key]
+
+
+def fetch(key):
+    if key not in POOL:
+        try:
+            POOL[key] = Repo(*key)
+        except Stop as e:
+            POOL[key] = str(e)
 
 
 # ---------------------------------------------------------------- what is installed
@@ -925,8 +935,8 @@ def cmd_package(a):
 
 # ---------------------------------------------------------------- finding a lost origin
 
-def guesses(item):
-    """Addresses to try: links written inside the skill, repositories of its neighbours, the skills.sh search."""
+def guesses(item, items=None):
+    """Addresses to try: links written inside the skill, the skills.sh search, repositories of its neighbours."""
     urls, skip = [], {"anthropics/claude-code"}
     text = ""
     for f in list(local_files(item["path"]))[:40]:
@@ -934,9 +944,6 @@ def guesses(item):
             text += (Path(item["path"]) / f).read_text(encoding="utf-8", errors="replace")[:200000] + "\n"
     for o, n in re.findall(r"github\.com[/:]([\w.-]+)/([\w.-]+)", text):
         urls.append(f"{o}/{re.sub(r'([.]git)?[.]*$', '', n)}")
-    for other in installed():
-        if other["origin"] and other["id"] != item["id"] and other["kind"] != "plugin":
-            urls.append(other["origin"]["url"])
     base = os.environ.get("SKILLS_API_URL", "https://skills.sh")
     try:
         q = urllib.parse.urlencode({"q": item["name"], "limit": 10})
@@ -949,6 +956,9 @@ def guesses(item):
         searched = True
     except (OSError, ValueError):
         searched = False
+    for other in installed() if items is None else items:
+        if other["origin"] and other["id"] != item["id"] and other["kind"] != "plugin":
+            urls.append(other["origin"]["url"])
     out = []
     for u in urls:
         if u not in skip:
@@ -956,11 +966,11 @@ def guesses(item):
                 full = parse_origin(u)["url"]
                 if full not in out:
                     out.append(full)
-    return out[:10], searched
+    return out[:12], searched
 
 
-def find_origin(item, also=()):
-    urls, searched = guesses(item)
+def find_origin(item, also=(), known=None):
+    urls, searched = known or guesses(item)
     urls = list(dict.fromkeys([parse_origin(u)["url"] for u in also] + urls))
     proven, similar = [], []
     for url in urls:
@@ -1040,18 +1050,23 @@ def cmd_check(a):
         items = installed(a.project)
         chosen = [pick(items, n) for n in a.names] if a.names else items
         start = load_state()
-        fresh, found, sought = {}, {}, {}
-        for item in chosen:
+        fresh, done = {}, [time.time()]
+
+        def save(last=False, more=False):
+            if not last and time.time() - done[0] < 15:
+                return
+            done[0] = time.time()
+            state = load_state()  # somebody may have linked or skipped while we were downloading
+            state["results"].update(fresh)
+            state["sought"].update(sought)
+            for k, v in found.items():
+                state["links"].setdefault(k, v)
+            if last and not a.names:
+                state["checked"], state["more"] = int(time.time()), more
+            write_json(STATE, state)
+
+        def check(item):
             try:
-                if not item["origin"] and item["kind"] != "plugin":
-                    # Copied by hand: look for its origin, once a week at most.
-                    mark = fingerprint(item["path"])
-                    last = start["sought"].get(item["id"], {})
-                    if a.force or last.get("mark") != mark or time.time() - last.get("at", 0) > 7 * 86400:
-                        hit = find_origin(item)[0]
-                        sought[item["id"]] = {"mark": mark, "at": int(time.time())}
-                        if hit:
-                            found[item["id"]] = item["origin"] = {"url": hit["origin"], "path": hit["path"], "ref": None}
                 r = check_one(item, start, a.force)
             except Stop as e:
                 r = {"status": "error", "why": str(e)}
@@ -1062,14 +1077,37 @@ def cmd_check(a):
                 r = {"status": "error", "why": clean(f"{type(e).__name__}: {e}")}
             r["at"] = int(time.time())
             fresh[item["id"]] = r
-        state = load_state()  # somebody may have linked or skipped while we were downloading
-        state["results"].update(fresh)
-        state["sought"].update(sought)
-        for k, v in found.items():
-            state["links"].setdefault(k, v)
-        if not a.names:
-            state["checked"] = int(time.time())
-        write_json(STATE, state)
+            save()
+
+        found, sought, lost, more = {}, {}, [], False
+        with ThreadPoolExecutor(6) as many:
+            list(many.map(fetch, {(i["origin"]["url"], i["origin"].get("ref")) for i in chosen if i["origin"]}))
+            for item in chosen:
+                if not item["origin"] and item["kind"] != "plugin":
+                    # Copied by hand: look for its origin, once a week at most.
+                    mark, last = fingerprint(item["path"]), start["sought"].get(item["id"], {})
+                    if a.force or last.get("mark") != mark or time.time() - last.get("at", 0) > 7 * 86400:
+                        lost.append((item, mark))
+                        continue
+                check(item)
+            until = time.time() + SEARCH_TIME
+            for n in range(0, len(lost), 12):
+                group = lost[n:n + 12]
+                if time.time() > until:
+                    more = True
+                    for item, _ in lost[n:]:
+                        fresh[item["id"]] = {"status": "unknown", "why": "not searched yet, the next check goes on", "at": int(time.time())}
+                    break
+                known = list(many.map(lambda g: guesses(g[0], items), group))
+                list(many.map(fetch, {(u, None) for urls, _ in known for u in urls}))
+                for (item, mark), k in zip(group, known):
+                    hit = find_origin(item, known=k)[0]
+                    sought[item["id"]] = {"mark": mark, "at": int(time.time())}
+                    if hit:
+                        found[item["id"]] = item["origin"] = {"url": hit["origin"], "path": hit["path"], "ref": None}
+                    check(item)
+        save(True, more)
+        state = load_state()
     if a.quiet:
         return
     if a.json:
@@ -1184,7 +1222,7 @@ def cmd_notify(a):
     told = state.get("told") or {}
     if name != "SessionStart" and told.get("at", 0) >= state.get("checked", 0):
         return  # the usual case at each message: nothing new, nothing read
-    if name == "SessionStart" and time.time() - state.get("checked", 0) > CHECK_EVERY and not os.environ.get("UPDATE_SKILLS_NO_BACKGROUND"):
+    if name == "SessionStart" and time.time() - state.get("checked", 0) > (3600 if state.get("more") else CHECK_EVERY) and not os.environ.get("UPDATE_SKILLS_NO_BACKGROUND"):
         cmd = [sys.executable, os.path.abspath(__file__), "check", "--quiet", *(["--project", project] if project else [])]
         how = {"creationflags": 0x00000008 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
         with contextlib.suppress(OSError):
