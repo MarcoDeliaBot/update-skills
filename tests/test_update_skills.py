@@ -285,12 +285,15 @@ class Updating(Base):
     def test_symlink_install_stays_a_symlink(self):
         real = self.install(root=self.home / ".agents" / "skills")
         self.skills.mkdir(parents=True)
-        (self.skills / "demo").symlink_to(real, target_is_directory=True)
+        if os.name == "nt":  # npx makes junctions there
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(self.skills / "demo"), str(real)], check=True, capture_output=True)
+        else:
+            (self.skills / "demo").symlink_to(real, target_is_directory=True)
         self.publish({"ref.md": "b\n"})
         self.link()
         self.one()
         self.good("update", "demo", "--to", self.changes()["to"])
-        self.assertTrue((self.skills / "demo").is_symlink())
+        self.assertEqual((self.skills / "demo").resolve(), real.resolve())
         self.assertEqual((self.skills / "demo" / "ref.md").read_text(), "b\n")
 
     def test_git_clone_is_not_overwritten(self):
@@ -344,8 +347,9 @@ class Danger(Base):
 
     def test_link_that_points_outside(self):
         self.install()
-        os.symlink("/etc/passwd", self.repo / "skills" / "demo" / "x")
-        self.publish({})
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo, input=b"/etc/passwd", capture_output=True, check=True).stdout.decode().strip()
+        self.git("update-index", "--add", "--cacheinfo", f"120000,{blob},skills/demo/x")
+        self.git("commit", "-qm", "link")
         self.link()
         self.one()
         c = self.changes()
