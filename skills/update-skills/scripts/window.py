@@ -35,11 +35,9 @@ def link(what, project=None):
     python = python if python.is_file() else Path(sys.executable)
     me, note = home / "scripts" / "window.py", home / "registered"
     command = f'"{python}" "{me}" "%1"'
-    if not in_a_package():
-        register(command)
-    elif not note.is_file() or note.read_text(encoding="utf-8") != command:
+    if not note.is_file() or note.read_text(encoding="utf-8") != command:
         # The Claude app comes from the Microsoft Store: what it writes in the registry stays inside it, and Windows would say that no program opens
-        # these links (seen on a real screen). So Windows itself is asked to start the step that writes.
+        # these links (seen on a real screen; the process cannot tell that it is inside). So Windows itself is asked to start the step that writes.
         note.unlink(missing_ok=True)
         ask = "Invoke-CimMethod Win32_Process Create -Arguments @{CommandLine=$env:UPDATE_SKILLS_START} | Out-Null"
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ask], env={**os.environ, "UPDATE_SKILLS_START": f'"{python}" "{me}" --register'},
@@ -60,12 +58,6 @@ def register(command):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
     (u.HOME / "app" / "registered").write_text(command, encoding="utf-8")
-
-
-def in_a_package():
-    import ctypes
-    size = ctypes.c_uint32(0)
-    return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(size), None) != 15700  # "this process has no package"
 
 
 def secret():
