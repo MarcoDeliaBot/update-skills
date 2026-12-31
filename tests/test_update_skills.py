@@ -431,20 +431,48 @@ class Finding(Base):
         self.install()
         self.publish({"ref.md": "b\n"})
         out = json.loads(self.good("find", "demo", "--also", f"file://{self.repo}"))
-        self.assertEqual(out["linked"]["behind"], 1)
+        self.assertEqual((out["linked"], out["same_files"][0]["behind"]), (None, 1))  # proof of a copy, not of its author
+        self.assertEqual(self.one()["status"], "unknown")
+        self.link()
         self.assertEqual(self.one()["status"], "update")
 
 
     def test_identical_copy(self):
         self.install()
         out = json.loads(self.good("find", "demo", "--also", f"file://{self.repo}"))
-        self.assertEqual(out["linked"]["status"], "current")
+        self.assertEqual(out["same_files"][0]["status"], "current")
 
     def test_check_finds_it_alone(self):
         other = self.install({"SKILL.md": MD.replace("name: demo", f"name: demo\nsource: file://{self.repo}#skills/demo"), "ref.md": "a\n"}, name="other")
         self.install()
         self.publish({"ref.md": "b\n"})
         self.assertEqual(self.one()["status"], "update")
+
+
+    def test_history_is_read_right(self):
+        """The trees worked out from one command are the ones git gives, merges, deletions and odd names included."""
+        self.publish({"b.md": "1", "sub/c.sh": "x"})
+        self.git("checkout", "-qb", "side")
+        self.publish({"b.md": "2", "sub/c.sh": None})
+        self.git("checkout", "-q", "main")
+        self.publish({"d d.md": "3"})
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "side")
+        self.publish({"ref.md": None})
+        sys.path.insert(0, str(SCRIPT.parent))
+        import update_skills as u
+        os.environ["UPDATE_SKILLS_ALLOW_FILE"] = "1"
+        for name in ("plain.md", "\u00e8.md"):
+            self.publish({name: "z"})
+            self.publish({name: "y"})
+            for path in ("skills/demo", "."):
+                repo = u.Repo(f"file://{self.repo}")
+                try:
+                    versions = repo.versions(path)
+                    self.assertGreater(len(versions), 5)
+                    for v in versions:
+                        self.assertEqual(repo.tree(v["commit"], path), repo._tree(v["commit"], path))
+                finally:
+                    repo.close()
 
 
 class Plugins(Base):

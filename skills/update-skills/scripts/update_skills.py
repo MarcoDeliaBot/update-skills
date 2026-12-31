@@ -92,7 +92,7 @@ def frontmatter(text):
 
 # ---------------------------------------------------------------- git
 
-def git(args, cwd=None, ok=False, binary=False, timeout=120):
+def git(args, cwd=None, ok=False, binary=False, timeout=120, feed=None):
     allowed = "https:ssh" + (":file" if os.environ.get("UPDATE_SKILLS_ALLOW_FILE") else "")
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_LFS_SKIP_SMUDGE="1",
                GIT_ALLOW_PROTOCOL=allowed, LC_ALL="C")
@@ -100,7 +100,7 @@ def git(args, cwd=None, ok=False, binary=False, timeout=120):
     cmd = ["git", "-c", "core.hooksPath=" + os.devnull, "-c", "core.quotePath=false", *args]
     extra = {"creationflags": 0x08000000} if os.name == "nt" else {}
     try:
-        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+        p = subprocess.run(cmd, cwd=cwd, env=env, **({"input": feed} if feed is not None else {"stdin": subprocess.DEVNULL}), capture_output=True,
                            timeout=timeout, **extra)
     except FileNotFoundError:
         raise Stop("git is not installed")
@@ -144,7 +144,7 @@ class Repo:
     """A temporary copy with history but without file contents. Removed when done."""
 
     def __init__(self, url, ref=None):
-        self.url, self.ref, self.deep, self.trees = url, ref, False, {}
+        self.url, self.ref, self.deep, self.trees, self.history, self.here = url, ref, False, {}, {}, set()
         self.dir = tempfile.mkdtemp(prefix="update-skills-")
         try:
             if ref and ref.startswith("-"):
@@ -194,15 +194,48 @@ class Repo:
         return (git(["rev-parse", f"{commit}:{path if path != '.' else ''}"], self.dir, ok=True) or "").strip()
 
     def versions(self, path):
-        """Commits that touched the folder, newest first."""
+        """Commits that touched the folder, newest first. One command reads them all, and every older tree is worked out backwards from it."""
+        if path in self.history:
+            return self.history[path]
         self.deepen()
-        out = []
-        raw = git(["log", f"-{MAX_VERSIONS}", "--no-renames", "--first-parent", "--format=%H%x09%ct%x09%s", self.head, "--",
-                   path if path != "." else "."], self.dir)
-        for line in raw.splitlines():
-            sha, when, subject = line.split("\t", 2)
+        raw = git(["log", f"-{MAX_VERSIONS}", "--no-renames", "--first-parent", "-m", "--raw", "--no-abbrev", "--format=%x01%H%x09%ct%x09%s", self.head,
+                   "--", path if path != "." else "."], self.dir)
+        out, tree, sure, start = [], dict(self.tree(self.head, path)), True, "" if path == "." else path + "/"
+        for part in raw.split("\x01")[1:]:
+            title, _, rows = part.partition("\n")
+            sha, when, subject = title.split("\t", 2)
             out.append({"commit": sha, "time": int(when), "subject": clean(subject, 120)})
+            if sure:
+                self.trees.setdefault((sha, path), dict(tree))
+            for row in rows.splitlines():
+                if not row.startswith(":"):
+                    continue
+                meta, name = row.split("\t", 1)
+                if name.startswith('"') or not name.startswith(start):
+                    sure = False  # an unusual file name: older trees are read one by one
+                    break
+                mode, _, before, _, kind = meta[1:].split()
+                name = name[len(start):]
+                if ignored(name):
+                    continue
+                if kind == "A":
+                    tree.pop(name, None)
+                else:
+                    tree[name] = (before, mode)
+        self.history[path] = out
         return out
+
+    def tree_ids(self, commits, path):
+        asked = "".join(f"{c}:{path if path != '.' else ''}\n" for c in commits).encode()
+        rows = git(["cat-file", "--batch-check=%(objectname)"], self.dir, feed=asked).splitlines()
+        return [r if re.fullmatch(r"[0-9a-f]{40}", r) else "" for r in rows]
+
+    def bring(self, blobs):
+        """Download several file contents with one request instead of one each."""
+        blobs = [b for b in dict.fromkeys(blobs) if b not in self.here]
+        self.here.update(blobs)
+        if len(blobs) > 1:
+            git(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin", *blobs[:300]], self.dir, ok=True)
 
     def blob(self, sha):
         return git(["cat-file", "blob", sha], self.dir, binary=True)
@@ -459,7 +492,7 @@ def compare(repo, item, path, before=None):
     known = None
     if score:
         noted = {item.get("tree"), repo.tree_id(item["was"], path) if item.get("was") else None} - {None, ""}
-        known = next((k for k, v in enumerate(versions) if noted and repo.tree_id(v["commit"], path) in noted), None)
+        known = next((k for k, t in enumerate(repo.tree_ids([v["commit"] for v in versions], path)) if t in noted), None) if noted else None
         if known is None:
             known = next((k for k, v in enumerate(versions) if v["commit"] == before), None)
     if known is not None:
@@ -468,7 +501,12 @@ def compare(repo, item, path, before=None):
     elif "SKILL.md" in e:
         # The closest text says which version it started from. In a tie the older one: better one question more than an update missed.
         here = (Path(item["path"]) / "SKILL.md").read_text(encoding="utf-8", errors="replace").splitlines()
-        ranked, tried = [], set()
+        ranked, tried, texts = [], set(), []
+        for v in versions:
+            t = repo.tree(v["commit"], path)
+            if "SKILL.md" in t and t["SKILL.md"][0] not in texts:
+                texts.append(t["SKILL.md"][0])
+        repo.bring(texts[:15])
         for k, v in enumerate(versions):
             t = repo.tree(v["commit"], path)
             if "SKILL.md" not in t or t["SKILL.md"][0] in tried:
@@ -481,7 +519,9 @@ def compare(repo, item, path, before=None):
                 break
         others, ratio, n = max(ranked)
         if ratio < .5:
-            raise Stop("this origin does not look like the installed skill")
+            if item["by"] not in ("npx", "gh", "git"):
+                raise Stop("this origin does not look like the installed skill")
+            n = len(versions) - 1  # the origin is certain, the version is not: too old, or rewritten here
         e, x, _ = edits(repo.tree(versions[n]["commit"], path), True)
         if n < 0:
             raise Stop("no published version to compare")
@@ -598,6 +638,7 @@ def risks(repo, path, old, new):
         data = repo.blob(tree[f][0]) if f in tree else b""
         return None if b"\0" in data[:8000] else data.decode("utf-8", "replace")
 
+    repo.bring([t[f][0] for t in (old, new) for f in new if f in t and old.get(f) != new[f]])
     host = re.compile(r"https?://([\w.-]+\.[a-z]{2,})", re.I)
     changed = [f for f in new if old.get(f) != new[f]]
     texts = {f: (text_of(old, f), text_of(new, f)) for f in changed}
@@ -703,6 +744,7 @@ def build(repo, r, item, target, dest, discard=False):
     if "SKILL.md" in edited and same_words(repo, here, base["SKILL.md"][0]):
         edited.remove("SKILL.md")
     clash, kept, lower = [], [], {}
+    repo.bring([sha for sha, _ in new.values()] + [base[f][0] for f in edited if f in base])
     for f, (sha, mode) in new.items():
         parts = f.split("/")
         if mode in ("120000", "160000") or ".." in parts or "\\" in f or ":" in f or f.startswith("/"):
@@ -935,8 +977,8 @@ def cmd_package(a):
 
 # ---------------------------------------------------------------- finding a lost origin
 
-def guesses(item, items=None):
-    """Addresses to try: links written inside the skill, the skills.sh search, repositories of its neighbours."""
+def guesses(item, items=None, search=True):
+    """Addresses to try, in order of trust: links written inside the skill, repositories of its neighbours, the skills.sh search."""
     urls, skip = [], {"anthropics/claude-code"}
     text = ""
     for f in list(local_files(item["path"]))[:40]:
@@ -944,43 +986,44 @@ def guesses(item, items=None):
             text += (Path(item["path"]) / f).read_text(encoding="utf-8", errors="replace")[:200000] + "\n"
     for o, n in re.findall(r"github\.com[/:]([\w.-]+)/([\w.-]+)", text):
         urls.append(f"{o}/{re.sub(r'([.]git)?[.]*$', '', n)}")
-    base = os.environ.get("SKILLS_API_URL", "https://skills.sh")
-    try:
-        q = urllib.parse.urlencode({"q": item["name"], "limit": 10})
-        with urllib.request.urlopen(urllib.request.Request(f"{base}/api/search?{q}", headers={"User-Agent": "update-skills"}), timeout=10) as w:
-            for s in json.load(w).get("skills", []):
-                slug = str(s.get("id") or "").split("/")
-                source = s.get("source") or "/".join(slug[:2])
-                if source and item["name"] in (s.get("name"), slug[-1]):
-                    urls.append(source)
-        searched = True
-    except (OSError, ValueError):
-        searched = False
     for other in installed() if items is None else items:
         if other["origin"] and other["id"] != item["id"] and other["kind"] != "plugin":
             urls.append(other["origin"]["url"])
-    out = []
-    for u in urls:
+    trusted, searched = len(urls), False
+    if search:
+        base = os.environ.get("SKILLS_API_URL", "https://skills.sh")
+        try:
+            q = urllib.parse.urlencode({"q": item["name"], "limit": 10})
+            with urllib.request.urlopen(urllib.request.Request(f"{base}/api/search?{q}", headers={"User-Agent": "update-skills"}), timeout=10) as w:
+                for s in json.load(w).get("skills", []):
+                    slug = str(s.get("id") or "").split("/")
+                    source = s.get("source") or "/".join(slug[:2])
+                    if source and item["name"] in (s.get("name"), slug[-1]):
+                        urls.append(source)
+            searched = True
+        except (OSError, ValueError):
+            searched = False
+    out = {}
+    for n, u in enumerate(urls):
         if u not in skip:
             with contextlib.suppress(Stop):
-                full = parse_origin(u)["url"]
-                if full not in out:
-                    out.append(full)
-    return out[:12], searched
+                out.setdefault(parse_origin(u)["url"], n < trusted)
+    return dict(list(out.items())[:15]), searched
 
 
 def find_origin(item, also=(), known=None):
     urls, searched = known or guesses(item)
-    urls = list(dict.fromkeys([parse_origin(u)["url"] for u in also] + urls))
+    urls = {**{parse_origin(u)["url"]: False for u in also}, **urls}
     proven, similar = [], []
     for url in urls:
         with contextlib.suppress(Stop), opened(url) as repo:
             path = repo.locate(item["name"], None, item["path"])
             if path:
                 r = compare(repo, item, path)
-                (similar if r["edited"] else proven).append({"origin": url, "path": path, "status": r["status"], "behind": r["behind"], "alike": r["alike"]})
-    # Same files in one place only, or one place with nearly the same text: that is the origin.
-    sure = proven if proven else [s for s in similar if s["alike"] >= .8]
+                (similar if r["edited"] else proven).append({"origin": url, "path": path, "status": r["status"], "behind": r["behind"], "alike": r["alike"], "trusted": urls[url]})
+    # One place only, named by the skill itself or already used by its neighbours. A place found by searching is never
+    # linked alone: anybody can publish a copy of a known skill and put something else in its next version.
+    sure = [s for s in proven or similar if s["trusted"] and s["alike"] >= .8]
     return (sure[0] if len(sure) == 1 else None), proven, similar, len(urls), searched
 
 
@@ -1098,7 +1141,7 @@ def cmd_check(a):
                     for item, _ in lost[n:]:
                         fresh[item["id"]] = {"status": "unknown", "why": "not searched yet, the next check goes on", "at": int(time.time())}
                     break
-                known = list(many.map(lambda g: guesses(g[0], items), group))
+                known = list(many.map(lambda g: guesses(g[0], items, search=False), group))
                 list(many.map(fetch, {(u, None) for urls, _ in known for u in urls}))
                 for (item, mark), k in zip(group, known):
                     try:

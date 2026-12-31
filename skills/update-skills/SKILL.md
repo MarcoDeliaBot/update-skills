@@ -59,9 +59,11 @@ Check the result: `updated` must be `true`. Then say what was updated, what was 
 
 ## 4. Find where a skill comes from
 
-1. `skills find NAME` tries the links inside the skill, its neighbours' repositories and the skills.sh search. `check` already does this for hand-copied skills. A skill is linked by itself only when a single repository holds the same files or nearly the same text.
-2. Several in `same_files`: they are copies of each other. Show them, advise the original author, and run `skills link NAME ADDRESS`.
-3. Nothing found: search the web for the skill's name together with an unusual sentence from its SKILL.md, then `skills find NAME --also ADDRESS`. The script proves or rejects your guess by comparing contents.
+`check` looks alone for the origin of hand-copied skills, but only at addresses written inside the skill or used by its neighbours. When many are `unknown`, say how many, and offer to look for them. Then, for each:
+
+1. `skills find NAME` also asks the skills.sh search and compares contents. It links the skill only when the address is trustworthy (`linked`).
+2. Otherwise read `same_files` and `similar`. The same files prove that it is a copy, not whose it is: anybody can republish a skill and change it later. Look for the original author (the name inside the skill, the oldest or best known repository), give your advice, and after the user's yes run `skills link NAME ADDRESS`. Skills that share an author can be asked together.
+3. Nothing found: search the web for the skill's name together with an unusual sentence from its SKILL.md, then `skills find NAME --also ADDRESS`. The script proves or rejects your guess.
 4. Still nothing: the user may have written it, or it was never published. Say so. Do not link a repository only because the name matches.
 
 ## For authors
