@@ -435,6 +435,11 @@ class Finding(Base):
         self.assertEqual(self.one()["status"], "update")
 
 
+    def test_identical_copy(self):
+        self.install()
+        out = json.loads(self.good("find", "demo", "--also", f"file://{self.repo}"))
+        self.assertEqual(out["linked"]["status"], "current")
+
     def test_check_finds_it_alone(self):
         other = self.install({"SKILL.md": MD.replace("name: demo", f"name: demo\nsource: file://{self.repo}#skills/demo"), "ref.md": "a\n"}, name="other")
         self.install()

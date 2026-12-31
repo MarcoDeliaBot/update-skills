@@ -440,7 +440,7 @@ def compare(repo, item, path, before=None):
     e, x, m = edits(head_tree, True)
     m = [f for f in m if f != "metadata.json"]
     if not e and not x and not m:
-        return {"status": "current", "base": repo.head, "latest": repo.head, "behind": 0, "edited": [], "extra": [], "versions": []}
+        return {"status": "current", "base": repo.head, "latest": repo.head, "behind": 0, "edited": [], "extra": [], "versions": [], "alike": 1.0}
     versions = repo.versions(path)
     if not versions:
         raise Stop("no history for this folder")
@@ -1101,7 +1101,10 @@ def cmd_check(a):
                 known = list(many.map(lambda g: guesses(g[0], items), group))
                 list(many.map(fetch, {(u, None) for urls, _ in known for u in urls}))
                 for (item, mark), k in zip(group, known):
-                    hit = find_origin(item, known=k)[0]
+                    try:
+                        hit = find_origin(item, known=k)[0]
+                    except (OSError, ValueError, KeyError, TypeError):
+                        hit = None  # one odd skill must not stop the others
                     sought[item["id"]] = {"mark": mark, "at": int(time.time())}
                     if hit:
                         found[item["id"]] = item["origin"] = {"url": hit["origin"], "path": hit["path"], "ref": None}
