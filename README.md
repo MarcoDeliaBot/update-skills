@@ -61,6 +61,10 @@ One line in your `SKILL.md` lets every copy of Update Skills find your updates, 
 
     python -m unittest discover -s tests
 
+## Support
+
 If this saved you time, you can [buy me a coffee ☕](https://github.com/sponsors/MarcoDeliaBot?frequency=one-time).
 
-MIT License
+## License
+
+MIT
