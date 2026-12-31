@@ -519,7 +519,7 @@ class Telling(Base):
             u.language = lambda: u_lang
             asked = u.request()
             self.assertTrue(3 < len(asked) < 60 and asked in u.WORDS[u_lang], (u_lang, asked))
-            doc = xml.dom.minidom.parseString(u.toast('a "quoted" <head>', "x & y", "claude://code/new?q=a%20b&c=1"))
+            doc = xml.dom.minidom.parseString(u.toast('a "quoted" <head>', [("x & y", ["a", "b"]), ("one", ["one"])], "claude://code/new?q=a%20b&c=1"))
             self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["claude://code/new?q=a%20b&c=1", "snooze", "dismiss"])
         u.language = lambda: "it"
         self.assertEqual(u.request(), "aggiorna le mie skill")

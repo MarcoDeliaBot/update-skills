@@ -1408,6 +1408,27 @@ def waiting(state, project=None):
     return out
 
 
+def by_project(todo, state, project=None):
+    """[(project, [names])], the largest first. Skills of one author usually change together, and 60 names in a row tell nothing."""
+    names, groups = {n for n, _ in todo}, {}
+    for i in installed(project):
+        r = state["results"].get(i["id"], {})
+        if i["name"] in names and r.get("status", "").startswith("update"):
+            url = r.get("url") or (i["origin"] or {}).get("url") or "?"
+            mine = groups.setdefault(re.sub(r"[.]git$", "", url).rstrip("/").split("/")[-1], [])
+            if not any(i["name"] in g for g in groups.values()):
+                mine.append(i["name"])
+    return sorted(((k, sorted(v)) for k, v in groups.items() if v), key=lambda g: (-len(g[1]), g[0]))
+
+
+def short(names):
+    """seo-audit, seo-geo, seo-page -> "seo-": audit, geo, page"""
+    first = names[len(names) // 2].split("-")[0] + "-"
+    if len(names) > 4 and sum(n.startswith(first) for n in names) > len(names) * .7:
+        return first + "… " + ", ".join(n[len(first):] if n.startswith(first) else n for n in names)
+    return ", ".join(names)
+
+
 def headline(todo):
     todo = list(dict.fromkeys(n for n, _ in todo))  # the same skill can be there for two programs
     names = ", ".join(clean(n, 40) for n in todo[:6]) + (" ..." if len(todo) > 6 else "")
@@ -1501,10 +1522,12 @@ def where_to_ask():
     return "https://github.com/MarcoDeliaBot/update-skills"
 
 
-def toast(head, names, link):
+def toast(head, groups, link):
     """It stays on the screen until the user chooses. "Later" and "close" are Windows' own buttons, in the language of Windows."""
     safe = lambda t: html.escape(clean(t, 2000))
-    return (f'<toast scenario="reminder" activationType="protocol" launch="{safe(link)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text><text>{safe(names)}</text></binding></visual>'
+    rows = "".join(f'<group><subgroup><text hint-style="body">{safe(k if len(v) < 2 else f"{k} ({len(v)})")}</text>'
+                   + (f'<text hint-style="captionSubtle" hint-wrap="true" hint-maxLines="6">{safe(short(v))}</text>' if v != [k] else "") + "</subgroup></group>" for k, v in groups)
+    return (f'<toast scenario="reminder" activationType="protocol" launch="{safe(link)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{rows}</binding></visual>'
             '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'
             f'<action activationType="protocol" arguments="{safe(link)}" content="{safe(SEE[language()])}"/>'
             '<action activationType="system" arguments="snooze" hint-inputId="later" content=""/><action activationType="system" arguments="dismiss" content=""/></actions><audio silent="true"/></toast>')
@@ -1545,7 +1568,7 @@ def popup(force=False, project=None):
         if os.name == "nt":  # a copy, because the plugin's folder changes at each version
             HOME.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ICONS / "icon.ico", HOME / "icon.ico")
-    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, headline(todo)[1], where_to_ask()) if os.name == "nt" else "", UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
+    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, by_project(todo, state, project), where_to_ask()) if os.name == "nt" else "", UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
     with contextlib.suppress(OSError):
         os.chdir(Path.home())  # do not keep the user's project folder busy
     try:
