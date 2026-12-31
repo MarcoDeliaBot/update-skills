@@ -1523,28 +1523,30 @@ def where_to_ask():
     return "https://github.com/MarcoDeliaBot/update-skills"
 
 
-LINES = 20  # what fits above the buttons
+LINES = 18  # what fits above the buttons
 
 
 def toast(head, groups, link):
     """It stays on the screen until the user chooses. "Later" and "close" are Windows' own buttons, in the language of Windows."""
     safe = lambda t: html.escape(clean(t, 2000))
-    row = lambda style, text, lines: f'<text hint-style="{style}" hint-wrap="true" hint-maxLines="{lines}">{safe(text)}</text>'
-    alone, many = [v[0] for _, v in groups if len(v) == 1], [(k, len(v), short(v)) for k, v in groups if len(v) > 1]
-    # Too many lines push the buttons off the screen. Small projects are shown whole first; what is cut ends with "...".
-    left, lines, rows = LINES - 2 * bool(alone), {}, []
-    many, rest = many[:left // 2], many[left // 2:]
-    left -= 2 * len(many) + bool(rest)
-    for k, _, text in reversed(many):
-        lines[k] = 1 + min(left, len(text) // 44)
-        left -= lines[k] - 1
-    for k, n, text in many:
-        rows += [row("body", f"{k} ({n})", 1), row("captionSubtle", text, lines[k])]
-    if rest:
-        rows.append(row("body", ", ".join(f"{k} ({n})" for k, n, _ in rest), 1))
-    if alone:
-        rows.append(row("body", ", ".join(alone), 2))
-    rows = "<group><subgroup>" + "".join(rows) + "</subgroup></group>"
+    # Too many lines push the buttons off the screen, and Windows cuts a block that is too tall: hence the limits.
+    # Small projects are shown whole first; what is cut ends with "...".
+    texts = [f"▸ {k} ({len(v)}): {short(v)}" for k, v in groups if len(v) > 1]
+    if len(texts) > LINES - 3:
+        texts = texts[:LINES // 2] + ["▸ " + ", ".join(f"{k} ({len(v)})" for k, v in groups[LINES // 2:] if len(v) > 1)]
+    alone = ", ".join(v[0] for _, v in groups if len(v) == 1)
+    texts += ["▸ " + alone] if alone else []
+    left, lines = LINES - len(texts), []
+    for t in reversed(texts):
+        lines.insert(0, 1 + min(left, len(t) // 46))
+        left -= lines[0] - 1
+    blocks, tall = [""], 0
+    for t, n in zip(texts, lines):
+        if tall and tall + n > LINES // 2:
+            blocks, tall = blocks + [""], 0
+        blocks[-1] += f'<text hint-style="caption" hint-wrap="true" hint-maxLines="{n}">{safe(t)}</text>'
+        tall += n
+    rows = "".join(f"<group><subgroup>{b}</subgroup></group>" for b in blocks if b)
     return (f'<toast scenario="reminder" activationType="protocol" launch="{safe(link)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{rows}</binding></visual>'
             '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'
             f'<action activationType="protocol" arguments="{safe(link)}" content="{safe(SEE[language()])}"/>'
