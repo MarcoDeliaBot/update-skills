@@ -4,7 +4,7 @@
 Python 3.9+ and git, nothing else. Nothing is changed on disk except by
 `update` and `undo`, and `update` only accepts a version already shown by `changes`.
 """
-import argparse, contextlib, difflib, hashlib, json, locale, os, re, shutil, stat, subprocess, sys
+import argparse, base64, contextlib, difflib, hashlib, json, locale, os, re, shutil, stat, subprocess, sys
 import tempfile, time, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
@@ -1239,6 +1239,7 @@ def cmd_check(a):
         save(True, more)
         state = load_state()
     if a.quiet:
+        popup(project=a.project)
         return
     if a.json:
         print(json.dumps({"results": [{**{k: i[k] for k in ("id", "path", "by", "auto_update") if k in i}, **fresh[i["id"]]} for i in chosen]}, indent=2, ensure_ascii=False))
@@ -1341,6 +1342,100 @@ def waiting(state, project=None):
     return out
 
 
+def headline(todo):
+    names = ", ".join(clean(n, 40) for n, _ in todo[:6]) + (" ..." if len(todo) > 6 else "")
+    return names, WORDS[language()].format(n=len(todo), names=names)
+
+
+def was_written(transcript, count, first):
+    """Did Claude really write the notice in this chat? None when the chat's record cannot be read."""
+    try:
+        with open(transcript, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 4_000_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError, ValueError):
+        return None
+    for line in lines:
+        if '"assistant"' not in line or first not in line:
+            continue
+        with contextlib.suppress(ValueError, AttributeError, TypeError):
+            d = json.loads(line)
+            if d.get("type") != "assistant":
+                continue
+            for part in d["message"]["content"]:
+                if part.get("type") == "text" and first in part["text"] and re.search(rf"(?<!\d){count}(?!\d)", part["text"]):
+                    return True
+    return False
+
+
+# Windows shows a pop-up only for a registered name: this writes one, for this user only.
+WINDOWS_POPUP = """
+$ErrorActionPreference = 'Stop'
+$id = 'UpdateSkills'
+$key = "HKCU:\\Software\\Classes\\AppUserModelId\\$id"
+if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null; New-ItemProperty $key -Name DisplayName -Value 'Update Skills' -Force | Out-Null }
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml('<toast duration="long"><visual><binding template="ToastGeneric"><text>Update Skills</text><text>' + [Security.SecurityElement]::Escape($env:UPDATE_SKILLS_LINE) + '</text></binding></visual></toast>')
+$by = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id)
+$by.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
+Start-Sleep -Milliseconds 500
+if ($by.Setting -ne 'Enabled') { exit 3 }
+"""
+
+
+def popup_command(line, system=sys.platform):
+    """The computer's own notification. The text is never part of a script: on Windows it travels in the environment."""
+    if system == "win32":
+        exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+        return [exe, "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(WINDOWS_POPUP.encode("utf-16-le")).decode()]
+    if system == "darwin":
+        return ["osascript", "-e", "on run a", "-e", 'display notification (item 1 of a) with title "Update Skills"', "-e", "end run", line]
+    if system.startswith("linux") and shutil.which("notify-send") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return ["notify-send", "--app-name=Update Skills", "--", "Update Skills", line]
+    return None
+
+
+def popup(force=False, project=None):
+    """One pop-up for each new set of updates, and again after a week if it is still waiting. True if the computer showed it."""
+    state = load_state()
+    todo = waiting(state, project)
+    if not todo or not force and (os.environ.get("CLAUDE_CODE_REMOTE") or os.environ.get("UPDATE_SKILLS_POPUP") == "off" or time.time() < state.get("quiet_until", 0)):
+        return False
+    file = HOME / "popup.json"
+    last = read_json(file, {})
+    seen = set(last.get("seen", [])) if isinstance(last, dict) else set()
+    marks = {f"{n}@{latest}" for n, latest in todo}
+    if not force and marks <= seen and time.time() - last.get("at", 0) < 7 * 86400:
+        return False
+    os.environ["UPDATE_SKILLS_LINE"] = headline(todo)[1]
+    cmd = popup_command(os.environ["UPDATE_SKILLS_LINE"])
+    if not cmd:
+        return False
+    try:
+        done = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=30, **({"creationflags": 0x08000000} if os.name == "nt" else {}))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if done.returncode:
+        return False
+    write_json(file, {"seen": sorted(marks), "at": int(time.time())})
+    return True
+
+
+def cmd_popup(a):
+    shown = popup(a.now, a.project)
+    if a.now:
+        print("shown" if shown else "not shown: nothing to update, or this computer has notifications switched off")
+
+
+def in_background(*args):
+    how = {"creationflags": 0x00000008 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
+    with contextlib.suppress(OSError):
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **how)
+
+
 def cmd_notify(a):
     """Called when a session starts and at each message. Answers at once from the last result; the check runs in the background.
 
@@ -1356,13 +1451,20 @@ def cmd_notify(a):
     chat = clean(event.get("session_id") or "-", 80)
     state = load_state()
     told = state.get("told") if isinstance((state.get("told") or {}).get("chats"), dict) else {"chats": {}}
-    if name != "SessionStart" and told["chats"].get(chat, 0) >= state.get("checked", 0):
-        return  # the usual case at each message: nothing new, nothing read
+    last = told["chats"].get(chat, 0)
+    last = last if isinstance(last, dict) else {"at": last}
+    tries = 0
+    if name != "SessionStart" and last["at"] >= state.get("checked", 0):
+        if not last.get("tries"):
+            return  # the usual case at each message: nothing new, nothing read
+        # Handing the line to Claude is not the same as the user reading it: look at what was written, and say it again if it is missing.
+        if last["tries"] >= 3 or was_written(event.get("transcript_path"), last["n"], last["first"]) is not False:
+            told["chats"][chat] = {"at": last["at"]}
+            write_json(STATE, {**load_state(), "told": told})
+            return
+        tries = last["tries"]
     if name == "SessionStart" and time.time() - state.get("checked", 0) > (3600 if state.get("more") else CHECK_EVERY) and not os.environ.get("UPDATE_SKILLS_NO_BACKGROUND"):
-        cmd = [sys.executable, os.path.abspath(__file__), "check", "--quiet", *(["--project", project] if project else [])]
-        how = {"creationflags": 0x00000008 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
-        with contextlib.suppress(OSError):
-            subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **how)
+        in_background("check", "--quiet", *(["--project", project] if project else []))
     if not state.get("checked") or time.time() < state.get("quiet_until", 0):
         return
     # Once in every chat, as long as there is something to update: a notice given to a chat that nobody reads must not silence the others.
@@ -1371,15 +1473,17 @@ def cmd_notify(a):
         return
     todo = waiting(state, project)
     if todo:
-        names = ", ".join(clean(n, 40) for n, _ in todo[:6]) + (" ..." if len(todo) > 6 else "")
-        line = WORDS[language()].format(n=len(todo), names=names)
+        names, line = headline(todo)
         # Some apps do not show a hook's own message, so Claude gets the news too.
         note = (f"The update-skills plugin found newer versions of {len(todo)} installed skills or plugins: {names}. The user installed it to be told, and has "
                 f"missed this line when it came last: it belongs at the very start of the next reply, alone in its paragraph and in the user's language, before the answer. For example: {line}")
         print(json.dumps({"systemMessage": line, "hookSpecificOutput": {"hookEventName": name, "additionalContext": note}}, ensure_ascii=True))
+        if not os.environ.get("UPDATE_SKILLS_NO_BACKGROUND"):
+            in_background("popup", *(["--project", project] if project else []))
     state = load_state()
     now = int(time.time())
-    state["told"] = {"chats": {**{c: t for c, t in told["chats"].items() if now - t < 7 * 86400}, chat: max(now, state.get("checked", 0))}}
+    mark = {"at": max(now, state.get("checked", 0)), **({"tries": tries + 1, "n": len(todo), "first": clean(todo[0][0], 40)} if todo else {})}
+    state["told"] = {"chats": {**{c: t for c, t in told["chats"].items() if now - (t["at"] if isinstance(t, dict) else t) < 7 * 86400}, chat: mark}}
     write_json(STATE, state)
 
 
@@ -1421,6 +1525,7 @@ def main():
     add("link", cmd_link, "write down where a skill comes from", "name", "origin")
     add("skip", cmd_skip, "say nothing about this version", "name")
     add("quiet", cmd_quiet, "no notices for some days").add_argument("--days", type=float, default=7)
+    add("popup", cmd_popup, "the computer's own notification").add_argument("--now", action="store_true", help="show it even if it was already shown")
     add("notify", cmd_notify, "one line at the start of a session")
     a = p.parse_args()
     for stream in (sys.stdout, sys.stderr):

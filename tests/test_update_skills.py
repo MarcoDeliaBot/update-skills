@@ -389,6 +389,50 @@ class Telling(Base):
         self.good("quiet", "--days", "1")
         self.assertEqual(self.good("notify", stdin=ev("three")), "")
 
+    def test_says_it_again_until_claude_writes_it(self):
+        self.install()
+        self.publish({"ref.md": "b\n"})
+        self.link()
+        self.one()
+        record = self.home / "chat.jsonl"
+        write = lambda who, text: record.write_text(json.dumps({"type": who, "message": {"content": [{"type": "text", "text": text}]}}) + "\n", encoding="utf-8")
+        ask = lambda: self.good("notify", stdin=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "one", "transcript_path": str(record)}))
+        self.assertIn("demo", ask())
+        write("user", "1 (demo)")  # the user's own words are not proof
+        self.assertIn("demo", ask())
+        write("assistant", "The demo is ready.")  # the name alone is not proof either
+        self.assertIn("demo", ask())
+        self.assertEqual(ask(), "")  # three times are enough
+        ask = lambda: self.good("notify", stdin=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "two", "transcript_path": str(record)}))
+        self.assertIn("demo", ask())
+        write("assistant", "Skills with a new version: 1 (demo).")
+        self.assertEqual(ask(), "")
+        write("assistant", "Something else.")
+        self.assertEqual(ask(), "")
+
+    @unittest.skipIf(os.name == "nt" or sys.platform == "darwin", "uses a fake notify-send")
+    def test_popup_once_for_each_news(self):
+        self.install()
+        self.publish({"ref.md": "b\n"})
+        self.link()
+        self.one()
+        out, fake = self.home / "popup.txt", self.home / "bin" / "notify-send"
+        fake.parent.mkdir()
+        fake.write_text(f'#!/bin/sh\nfor a; do last="$a"; done\necho "$last" >> "{out}"\n')
+        fake.chmod(0o755)
+        env = {"DISPLAY": ":0", "PATH": f"{fake.parent}:{os.environ['PATH']}", "CLAUDE_CODE_REMOTE": ""}
+        for _ in range(2):
+            self.good("popup", **env)
+        self.assertEqual(out.read_text().count("1 (demo)"), 1)
+        self.publish({"ref.md": "c\n"})
+        self.one()
+        self.good("popup", UPDATE_SKILLS_POPUP="off", **env)
+        self.assertEqual(out.read_text().count("demo"), 1)
+        self.good("popup", **env)
+        self.assertEqual(out.read_text().count("demo"), 2)
+        fake.write_text("#!/bin/sh\nexit 1\n")
+        self.assertIn("not shown", self.good("popup", "--now", **env))
+
     def test_no_network_is_not_unknown(self):
         self.install({"SKILL.md": MD + "https://github.com/none/none\n"})
         r = json.loads(self.run_("check", "--json", HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9").stdout)["results"][0]
