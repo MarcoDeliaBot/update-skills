@@ -219,6 +219,32 @@ class Checking(Base):
 
 
 class Updating(Base):
+    def test_npx_an_old_version_nobody_touched_is_not_an_edit(self):
+        """The installed version is older than the history that can be read: only the code written by npx tells that it is whole."""
+        old = {"SKILL.md": MD.replace("line two", "an older line"), "scripts/a.py": "print(1)\n", "gone.md": "x\n"}
+        d = self.install(old, root=self.home / ".agents" / "skills")
+        probe = self.root / "probe"
+        probe.mkdir()
+        for f, t in old.items():
+            (probe / f).parent.mkdir(exist_ok=True)
+            (probe / f).write_bytes(t.encode())
+        run = lambda *a: subprocess.run(["git", "-c", "core.autocrlf=false", *a], cwd=probe, check=True, capture_output=True, text=True).stdout.strip()
+        run("init", "-q")
+        run("add", "-A")
+        code = run("write-tree")
+        self.publish({"SKILL.md": MD.replace("line two", "a newer line"), "scripts/a.py": "print(2)\n"})
+        lock = self.home / ".agents" / ".skill-lock.json"
+        lock.write_text(json.dumps({"version": 3, "skills": {"demo": {"source": "x", "sourceType": "git", "sourceUrl": f"file://{self.repo}", "skillPath": "skills/demo/SKILL.md", "skillFolderHash": code}}}))
+        r = self.one()
+        self.assertEqual((r["status"], r["edited"], r["untouched"]), ("update", [], True))
+        self.good("update", "demo", "--to", self.changes()["to"])
+        self.assertEqual((sorted(p.name for p in d.rglob("*") if p.is_file()), (d / "scripts" / "a.py").read_text()), (["SKILL.md", "a.py", "ref.md"], "print(2)\n"))
+        self.assertEqual(self.one()["status"], "current")
+        self.bad("undo", "demo")
+        (d / "SKILL.md").write_bytes((MD + "mine\n").encode())
+        self.publish({"ref.md": "z\n"})
+        self.assertEqual(self.one()["status"], "update-edited")  # a real edit is still one
+
     def test_npx_lock_in_the_new_format(self):
         d = self.install({"SKILL.md": MD.replace("line one", "mine"), "ref.md": "a\n"})
         lock = self.home / ".agents" / ".skill-lock.json"

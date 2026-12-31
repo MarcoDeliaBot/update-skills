@@ -360,6 +360,29 @@ def fingerprint(folder):
     return hashlib.sha1(json.dumps([(k, sorted(v)) for k, v in sorted(files.items())]).encode()).hexdigest()
 
 
+def folder_id(ids, modes):
+    """The code that git gives to a folder: {path: id of the file}. `npx skills` writes it down when it installs."""
+    rows, inside = [], {}
+    for f, sha in ids.items():
+        top, _, rest = f.partition("/")
+        if rest:
+            inside.setdefault(top, {})[rest] = sha
+        else:
+            rows.append((f, modes.get(f, "100644"), sha))
+    for d, sub in inside.items():
+        rows.append((d + "/", "40000", folder_id(sub, {f[len(d) + 1:]: m for f, m in modes.items() if f.startswith(d + "/")})))
+    body = b"".join(f"{mode} {name.rstrip('/')}".encode() + b"\0" + bytes.fromhex(sha) for name, mode, sha in sorted(rows, key=lambda r: r[0].encode()))
+    return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
+
+
+def untouched(folder, noted, tree):
+    """True when the folder is exactly what was installed, even if that version is too old to be found."""
+    if not re.fullmatch(r"[0-9a-f]{40}", str(noted or "")):
+        return False
+    ids = {p.relative_to(folder).as_posix(): blob_id(p.read_bytes()) for p in Path(folder).rglob("*") if p.is_file() and not p.is_symlink()}
+    return noted in (folder_id(ids, {}), folder_id(ids, {f: mode for f, (_, mode) in tree.items()}))
+
+
 def lock_files(project):
     state = os.environ.get("XDG_STATE_HOME")
     yield Path(state) / "skills" / ".skill-lock.json" if state else Path.home() / ".agents" / ".skill-lock.json"
@@ -609,9 +632,12 @@ def compare(repo, item, path, before=None):
         e, x, _ = edits(repo.tree(versions[n]["commit"], path), True)
         if n < 0:
             raise Stop("no published version to compare")
+    same = bool(n and (e or x)) and untouched(item["path"], item.get("tree"), repo.tree(versions[n]["commit"], path))
+    if same:
+        e, x = [], []
     status = ("edited" if e else "current") if n == 0 else ("update-edited" if e else "update")
     return {"status": status, "base": versions[n]["commit"], "latest": versions[0]["commit"], "behind": n,
-            "edited": sorted(e), "extra": sorted(x), "versions": versions[:n], "alike": round(ratio, 2)}
+            "edited": sorted(e), "extra": sorted(x), "versions": versions[:n], "alike": round(ratio, 2), "untouched": same}
 
 
 def plugin_target(item):
@@ -704,7 +730,7 @@ def check_one(item, state, force=False):
         return compare_plugin(item)
     o = item["origin"]
     mark = fingerprint(item["path"])
-    if not force and still(item, old, mark):
+    if not force and still(item, old, mark) and not (old.get("status") == "update-edited" and "untouched" not in old):  # results of an older Update Skills
         return {**old, "at": int(time.time())}  # nothing moved on either side: no download
     with opened(o["url"], o.get("ref")) as repo:
         path = repo.locate(item["name"], o.get("path"), item["path"])
@@ -876,6 +902,8 @@ def build(repo, r, item, target, dest, discard=False):
     edited, extra, missing = differences(files, base)
     if "SKILL.md" in edited and same_words(repo, here, base["SKILL.md"][0]):
         edited.remove("SKILL.md")
+    if r.get("untouched"):  # an old version that is not among those read: nothing of the user's to keep
+        edited, extra, missing = [], [], []
     clash, kept, lower = [], [], {}
     repo.bring([sha for sha, _ in new.values()] + [base[f][0] for f in edited if f in base])
     for f, (sha, mode) in new.items():
@@ -1044,7 +1072,7 @@ def renew(item, r, discard=False, project=None, auto=False):
     if item["kind"] == "claude.ai":
         raise Stop("this skill lives in the claude.ai account: use `package`, then the user uploads the file there")
     kept, extra = install(item, r, r["latest"], discard)
-    past = {"before": r["base"], "after": r["latest"], "url": r["url"], "ref": r.get("ref"), "path": r["path"], "clean": not r["edited"], "mark": fingerprint(item["path"]),
+    past = {"before": r["base"], "after": r["latest"], "url": r["url"], "ref": r.get("ref"), "path": r["path"], "clean": not r["edited"] and not r.get("untouched"), "mark": fingerprint(item["path"]),
             "time": int(time.time()), "auto": auto}
     now = {**r, "base": r["latest"]}  # merged files match no version: remember which one they came from
     with LOCK:

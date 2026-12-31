@@ -255,7 +255,7 @@ class Work:
                     out = u.renew(item, r, project=self.project, auto=self.alone)
                     if not out["updated"]:
                         raise u.Stop("the files do not match the new version")
-                    self.set(k, state="done", undo=not r["edited"])
+                    self.set(k, state="done", undo=not r["edited"] and not r.get("untouched"))
             except Exception as e:
                 self.set(k, state="failed", why=reason(e))
 
