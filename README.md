@@ -60,6 +60,39 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 
 ![Your own changes stay. In the updated skill, the line you wrote is kept and the author’s new line is added.](docs/images/your-changes-stay.png)
 
+## How it compares
+
+✅ yes · 🟡 in part · ❌ no · – their page does not say
+
+| | **Update Skills** | [agent-skills-updater](https://github.com/choonhows/agent-skills-updater) | [skill-updates](https://github.com/thiagosoeiro/skills) | [skill-check](https://github.com/louis8408/skill-check) | [skill-update](https://github.com/kjhk3082/skill-update) | [skills-manager](https://github.com/shenysun/skills-manager) | [skills-updater](https://github.com/yizhiyanhua-ai/skills-updater) | [npx skills](https://github.com/vercel-labs/skills) | [gh skill](https://cli.github.com/manual/gh_skill_update) |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Tells you by itself | ✅ | 🟡 | ✅ | ✅ | ❌ | – | – | ❌ | ❌ |
+| Notification of the computer | ✅ | ✅ | ❌ | ❌ | ❌ | – | – | ❌ | ❌ |
+| Buttons in the notification | ✅ Windows | – | ❌ | ❌ | ❌ | – | – | ❌ | ❌ |
+| Finds the origin of hand-copied skills | ✅ | ✅ | 🟡 | 🟡 | ❌ | 🟡 | – | ❌ | 🟡 |
+| Checks plugins too | ✅ | – | ✅ | – | ✅ | – | ✅ | – | – |
+| Shows what changes before updating | ✅ | ✅ | ❌ | ❌ | 🟡 | – | 🟡 | – | 🟡 |
+| Points out risks in the new version | ✅ | 🟡 | ❌ | – | ❌ | ✅ | – | – | – |
+| Updates the skills | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Keeps your own edits | ✅ | 🟡 | – | – | 🟡 | – | ✅ | ❌ | – |
+| Can go back | ✅ | 🟡 | – | – | ✅ | ✅ | – | – | – |
+| Works with | Claude Code, Codex, Cursor¹ | 6 programs | Claude Code | Claude Code, Codex | 60+ folders | 70+ programs | Claude Code | 70+ programs | 6 programs |
+| Installs new skills | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | 🟡 | ✅ | ✅ |
+
+¹ Cursor follows its documentation and has not been tried in the real program yet.
+
+What 🟡 means, project by project:
+
+- **agent-skills-updater:** its daily timer is ready only on Linux; it lists new scripts, not other risks; a skill you edited is left as it is; it keeps backups, to be put back by hand.
+- **skill-updates:** it can propose where a skill comes from, and you approve it.
+- **skill-check:** it compares hand-copied skills only if their source is written inside.
+- **skill-update:** it shows how many files change, not which text; an edited skill is backed up and then replaced, or left alone if you ask.
+- **skills-manager:** it recovers origins from lock files, or with the help of your agent.
+- **skills-updater:** it shows how many versions behind you are; it recommends skills to install.
+- **gh skill:** it asks you where a hand-copied skill comes from; it lists the skills to update, not what changes in them.
+
+Checked on 31 December 2026. We ran Update Skills, `npx skills` and skills-updater; the others are judged by their own pages. If something is wrong or has changed, please open an issue: we will correct it.
+
 ## What it cannot do
 
 - It cannot find a skill that was never published.
