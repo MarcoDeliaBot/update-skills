@@ -466,7 +466,7 @@ def compare(repo, item, path, before=None):
 
     def edits(tree, closely=False):
         e, x, m = differences(files, tree)
-        if (closely or e == ["SKILL.md"] and not x) and "SKILL.md" in e and same_words(repo, item["path"], tree["SKILL.md"][0]):
+        if closely and "SKILL.md" in e and same_words(repo, item["path"], tree["SKILL.md"][0]):
             e.remove("SKILL.md")
         return e, x, m
 
@@ -486,6 +486,18 @@ def compare(repo, item, path, before=None):
             best = (score, n, e, x)
         if score == 0:
             break
+    if best[0]:
+        # Perhaps only the header was rewritten: compare the words of the versions where everything else is the same.
+        near = []
+        for n, v in enumerate(versions):
+            tree = repo.tree(v["commit"], path)
+            if differences(files, tree)[:2] == (["SKILL.md"], []) and tree["SKILL.md"] not in [t for _, t in near]:
+                near.append((n, tree["SKILL.md"]))
+        repo.bring([blob for _, (blob, _) in near[:40]])
+        for n, (blob, _) in near[:40]:
+            if same_words(repo, item["path"], blob):
+                best = (0, n, [], [])
+                break
     score, n, e, x = best
     ratio = 1.0
     # Files were changed here. What was written down at install time, or seen by an earlier check, beats any guess.
