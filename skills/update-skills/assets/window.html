@@ -22,7 +22,8 @@ h1 { font-size:22px; line-height:1.25; margin:0; text-wrap:balance }
 button, .button { font:inherit; font-weight:600; min-height:40px; padding:7px 16px; border-radius:6px; border:1px solid var(--line); background:var(--ground); color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; white-space:nowrap }
 button:hover, .button:hover { background:var(--fill) } button.main { background:var(--act); border-color:var(--act); color:var(--act-ink) } button.main:hover { background:var(--act-press); border-color:var(--act-press) }
 button:disabled { opacity:.5; cursor:default } :focus-visible { outline:3px solid var(--act); outline-offset:2px }
-main { padding-block:8px 64px }
+section > p { margin-top:12px }
+main { padding-block:8px 64px; display:flex; flex-direction:column }
 section { margin-top:32px }
 .head { display:flex; align-items:center; gap:16px; padding-bottom:10px; border-bottom:2px solid var(--ink) }
 h2 { font-size:19px; margin:0; flex:1; overflow-wrap:anywhere } h2 span { color:var(--soft); font-weight:400 }
@@ -58,7 +59,9 @@ const post = (what, body) => fetch(what, {method:"POST", headers:{"X-Update-Skil
 const update = list => post("update", {skills:Object.fromEntries(list.map(x => [x.id, x.to]))})
 const button = (words, fn, cls) => { const b = el("button", cls, words); b.onclick = () => { b.disabled = true; fn() }; return b }
 
-function row(x) {
+const ask = project => { const a = el("a", "button", W.ask); a.href = D.ask[project]; return a }
+
+function row(x, together) {
   const li = el("li"), body = el("div"), side = el("div", "side"), h = el("h3", "", x.name)
   if (rows.some(y => y !== x && y.name == x.name && y.project == x.project)) h.append(el("small", "", PLACES[x.place] || x.place))
   body.append(h)
@@ -67,7 +70,7 @@ function row(x) {
   else if (x.state == "reading" || !x.plain && x.state != "failed") { const w = el("p", "wait", W.reading); w.setAttribute("aria-hidden", "true"); body.append(w) }
   if (["ready", "failed"].includes(x.state)) {
     if (Date.now() / 1000 - x.when < 259200) body.append(el("p", "soft", W.recent))
-    if (x.need == "installer") body.append(el("p", "note", W.installer))
+    if (x.need == "installer" && !together) body.append(el("p", "note", W.installer))
     if (x.need == "claude.ai") body.append(el("p", "note", W.account))
     if (x.need == "edits" || x.need == "signs" && x.edited) body.append(el("p", "note", W.edits))
     if (x.need == "signs") { body.append(el("p", "note bad", W.signs)); body.append(el("pre", "", x.signs.join("\n"))) }
@@ -81,7 +84,7 @@ function row(x) {
     body.append(d)
   }
   if (able(x)) side.append(button(W.update, () => update([x])))
-  else if (x.state == "ready") { const a = el("a", "button", W.ask); a.href = D.ask.link; side.append(a) }
+  else if (x.state == "ready") { if (!together) side.append(ask(x.project)) }
   else side.append(el("b", x.state == "done" ? "good" : x.state == "failed" ? "bad" : "soft", W[x.state]))
   if (x.state == "failed") side.prepend(el("b", "bad", W.failed))
   if (x.state == "done" && x.undo) side.append(button(W.undo, () => post("undo", {skill:x.id})))
@@ -99,8 +102,11 @@ function draw(view) {
     const place = s.contains(at) ? [...s.querySelectorAll("button,a,summary")].indexOf(at) : -1
     const head = el("div", "head"), h = el("h2", "", name + " "), ul = el("ul"); h.append(el("span", "", list.length)); head.append(h)
     const go = list.filter(easy); if (go.length > 1 && groups.size > 1) head.append(button(say("all", go.length), () => update(go)))
-    for (const x of list) ul.append(row(x))
-    s.replaceChildren(head, ul)
+    const together = list.length > 1 && list.every(x => x.need == "installer")
+    s.style.order = together ? 1 : 0  // what can be done here comes first
+    if (together) head.append(ask(name))
+    for (const x of list) ul.append(row(x, together))
+    s.replaceChildren(head, ...together ? [el("p", "note", W.installer)] : [], ul)
     for (const d of s.querySelectorAll("details")) d.open = open.has(d.dataset.id)
     if (place >= 0) [...s.querySelectorAll("button,a,summary")][place]?.focus({preventScroll:true})
   }

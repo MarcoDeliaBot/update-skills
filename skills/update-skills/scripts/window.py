@@ -135,6 +135,12 @@ class Work:
             self.set(k, state="ready", need=need, signs=signs, titles=[t[11:] for t in out["versions"]][:8], files=files, to=out["to"],
                      link=compare_page(r), new=[f"{s['sign']}: {s['where']}" for s in out["signs"] if s["level"] != "high"][:12])
             asked.append((k, out, diff))
+        with self.lock:  # one that needs the project's installer means that all of its family do
+            family = [self.rows[k] for k in ids if not k.startswith(("plugin:", "codex-plugin:", "claude.ai:"))]
+            if any(x["need"] == "installer" for x in family):
+                for x in family:
+                    if x["state"] == "ready":
+                        x["need"] = "installer"
         for n in range(0, len(asked), 7):
             self.start(self.writers, self.explain, asked[n:n + 7])
         if self.auto:
@@ -271,10 +277,10 @@ def ask_claude(asked, lang):
 
 # ---------------------------------------------------------------- the page
 
-def page(nonce):
+def page(nonce, projects):
     lang = u.language()
     words = {**u.read_json(u.ICONS / "words.json", {}).get("en", {}), **u.read_json(u.ICONS / "words.json", {}).get(lang, {}), "see": u.SEE[lang]}
-    data = json.dumps({"words": words, "ask": {"link": u.where_to_ask(), "request": u.request()}}, ensure_ascii=False).replace("<", "\\u003c")
+    data = json.dumps({"words": words, "ask": {p: u.where_to_ask(f"{u.request()}: {p}") for p in projects}}, ensure_ascii=False).replace("<", "\\u003c")
     text = (u.ICONS / "window.html").read_text(encoding="utf-8")
     return text.replace("%LANG%", lang).replace("%DIR%", "rtl" if lang in ("ar", "he") else "ltr").replace("%NONCE%", nonce).replace("%DATA%", data)
 
@@ -309,7 +315,7 @@ def server(work):
                 return self.send(200, (u.ICONS / "icon.png").read_bytes(), "image/png")
             if what == "":
                 n = secrets.token_urlsafe(12)
-                return self.send(200, page(n).encode("utf-8"), "text/html",
+                return self.send(200, page(n, {x['project'] for x in work.rows.values()}).encode("utf-8"), "text/html",
                                  f"default-src 'none'; img-src 'self'; connect-src 'self'; style-src 'nonce-{n}'; script-src 'nonce-{n}'")
             self.send(404)
 
