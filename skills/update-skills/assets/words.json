@@ -28,7 +28,11 @@
   "invisible-text": "It contains characters that cannot be seen on the screen.",
   "link-outside": "It contains a shortcut to something outside its own folder.",
   "twin": "You already have this skill inside a plugin: this is a second copy.",
-  "elsewhere": "Not updated from this page: {n}"
+  "elsewhere": "Not updated from this page: {n}",
+  "auto_title": "Update by themselves",
+  "auto_text": "Once a day, when you open Claude Code. Only versions that have been out for 3 days. What needs a decision waits for you.",
+  "auto_pick": "Choose which: {n}",
+  "auto_done": "Updated by themselves: {n}"
  },
  "it": {
   "update": "Aggiorna",
@@ -59,7 +63,11 @@
   "invisible-text": "Contiene caratteri che sullo schermo non si vedono.",
   "link-outside": "Contiene un collegamento a qualcosa fuori dalla sua cartella.",
   "twin": "Hai già questa skill dentro un plugin: questa è una seconda copia.",
-  "elsewhere": "Non si aggiornano da questa pagina: {n}"
+  "elsewhere": "Non si aggiornano da questa pagina: {n}",
+  "auto_title": "Aggiorna da sole",
+  "auto_text": "Una volta al giorno, quando apri Claude Code. Solo versioni uscite da almeno 3 giorni. Quelle che richiedono una decisione aspettano te.",
+  "auto_pick": "Scegli quali: {n}",
+  "auto_done": "Aggiornate da sole: {n}"
  },
  "es": {
   "update": "Actualizar",
@@ -90,7 +98,11 @@
   "invisible-text": "Contiene caracteres que no se ven en la pantalla.",
   "link-outside": "Contiene un acceso directo a algo fuera de su carpeta.",
   "twin": "Ya tienes esta skill dentro de un plugin: esta es una segunda copia.",
-  "elsewhere": "No se actualizan desde esta página: {n}"
+  "elsewhere": "No se actualizan desde esta página: {n}",
+  "auto_title": "Actualizar solas",
+  "auto_text": "Una vez al día, cuando abres Claude Code. Solo versiones publicadas hace al menos 3 días. Lo que requiere una decisión te espera.",
+  "auto_pick": "Elegir cuáles: {n}",
+  "auto_done": "Actualizadas solas: {n}"
  },
  "fr": {
   "update": "Mettre à jour",
@@ -121,7 +133,11 @@
   "invisible-text": "Elle contient des caractères invisibles à l'écran.",
   "link-outside": "Elle contient un raccourci vers quelque chose hors de son dossier.",
   "twin": "Vous avez déjà cette skill dans un plugin : ceci est une deuxième copie.",
-  "elsewhere": "Pas de mise à jour depuis cette page : {n}"
+  "elsewhere": "Pas de mise à jour depuis cette page : {n}",
+  "auto_title": "Mise à jour automatique",
+  "auto_text": "Une fois par jour, à l'ouverture de Claude Code. Seulement les versions parues depuis au moins 3 jours. Ce qui demande une décision vous attend.",
+  "auto_pick": "Choisir lesquelles : {n}",
+  "auto_done": "Mises à jour automatiquement : {n}"
  },
  "de": {
   "update": "Aktualisieren",
@@ -152,7 +168,11 @@
   "invisible-text": "Er enthält Zeichen, die auf dem Bildschirm nicht zu sehen sind.",
   "link-outside": "Er enthält eine Verknüpfung zu etwas außerhalb seines Ordners.",
   "twin": "Du hast diesen Skill schon in einem Plugin: Dies ist eine zweite Kopie.",
-  "elsewhere": "Nicht über diese Seite aktualisierbar: {n}"
+  "elsewhere": "Nicht über diese Seite aktualisierbar: {n}",
+  "auto_title": "Automatisch aktualisieren",
+  "auto_text": "Einmal am Tag, wenn du Claude Code öffnest. Nur Versionen, die seit mindestens 3 Tagen erschienen sind. Was eine Entscheidung braucht, wartet auf dich.",
+  "auto_pick": "Auswählen: {n}",
+  "auto_done": "Automatisch aktualisiert: {n}"
  },
  "pt": {
   "update": "Atualizar",
@@ -183,7 +203,11 @@
   "invisible-text": "Contém caracteres que não se veem no ecrã.",
   "link-outside": "Contém um atalho para algo fora da sua pasta.",
   "twin": "Já tem esta skill dentro de um plugin: esta é uma segunda cópia.",
-  "elsewhere": "Não se atualizam a partir desta página: {n}"
+  "elsewhere": "Não se atualizam a partir desta página: {n}",
+  "auto_title": "Atualizar sozinhas",
+  "auto_text": "Uma vez por dia, quando abre o Claude Code. Só versões publicadas há pelo menos 3 dias. O que precisa de uma decisão espera por si.",
+  "auto_pick": "Escolher quais: {n}",
+  "auto_done": "Atualizadas sozinhas: {n}"
  },
  "nl": {
   "update": "Bijwerken",
@@ -214,7 +238,11 @@
   "invisible-text": "Hij bevat tekens die niet op het scherm te zien zijn.",
   "link-outside": "Hij bevat een snelkoppeling naar iets buiten zijn eigen map.",
   "twin": "Je hebt deze skill al in een plugin: dit is een tweede kopie.",
-  "elsewhere": "Niet bij te werken vanaf deze pagina: {n}"
+  "elsewhere": "Niet bij te werken vanaf deze pagina: {n}",
+  "auto_title": "Automatisch bijwerken",
+  "auto_text": "Eén keer per dag, als je Claude Code opent. Alleen versies die al 3 dagen uit zijn. Wat een beslissing vraagt, wacht op jou.",
+  "auto_pick": "Kies welke: {n}",
+  "auto_done": "Automatisch bijgewerkt: {n}"
  },
  "pl": {
   "update": "Aktualizuj",
@@ -245,7 +273,11 @@
   "invisible-text": "Zawiera znaki, których nie widać na ekranie.",
   "link-outside": "Zawiera skrót do czegoś spoza swojego folderu.",
   "twin": "Masz już ten skill we wtyczce: to druga kopia.",
-  "elsewhere": "Nie do aktualizacji z tej strony: {n}"
+  "elsewhere": "Nie do aktualizacji z tej strony: {n}",
+  "auto_title": "Aktualizuj automatycznie",
+  "auto_text": "Raz dziennie, gdy otwierasz Claude Code. Tylko wersje wydane co najmniej 3 dni temu. To, co wymaga decyzji, czeka na Ciebie.",
+  "auto_pick": "Wybierz które: {n}",
+  "auto_done": "Zaktualizowane automatycznie: {n}"
  },
  "cs": {
   "update": "Aktualizovat",
@@ -276,7 +308,11 @@
   "invisible-text": "Obsahuje znaky, které na obrazovce nejsou vidět.",
   "link-outside": "Obsahuje odkaz na něco mimo vlastní složku.",
   "twin": "Tento skill už máte v pluginu: toto je druhá kopie.",
-  "elsewhere": "Nelze aktualizovat z této stránky: {n}"
+  "elsewhere": "Nelze aktualizovat z této stránky: {n}",
+  "auto_title": "Aktualizovat automaticky",
+  "auto_text": "Jednou denně, když otevřete Claude Code. Jen verze venku alespoň 3 dny. Co vyžaduje rozhodnutí, počká na vás.",
+  "auto_pick": "Vybrat které: {n}",
+  "auto_done": "Aktualizováno automaticky: {n}"
  },
  "ro": {
   "update": "Actualizează",
@@ -307,7 +343,11 @@
   "invisible-text": "Conține caractere care nu se văd pe ecran.",
   "link-outside": "Conține o scurtătură către ceva din afara dosarului său.",
   "twin": "Ai deja acest skill într-un plugin: aceasta este o a doua copie.",
-  "elsewhere": "Nu se actualizează din această pagină: {n}"
+  "elsewhere": "Nu se actualizează din această pagină: {n}",
+  "auto_title": "Actualizare automată",
+  "auto_text": "O dată pe zi, când deschizi Claude Code. Doar versiuni apărute de cel puțin 3 zile. Ce cere o decizie te așteaptă.",
+  "auto_pick": "Alege care: {n}",
+  "auto_done": "Actualizate automat: {n}"
  },
  "hu": {
   "update": "Frissítés",
@@ -338,7 +378,11 @@
   "invisible-text": "Olyan karaktereket tartalmaz, amelyek nem látszanak a képernyőn.",
   "link-outside": "A saját mappáján kívülre mutató hivatkozást tartalmaz.",
   "twin": "Ez a skill már megvan egy bővítményben: ez egy második példány.",
-  "elsewhere": "Erről az oldalról nem frissíthető: {n}"
+  "elsewhere": "Erről az oldalról nem frissíthető: {n}",
+  "auto_title": "Automatikus frissítés",
+  "auto_text": "Naponta egyszer, amikor megnyitod a Claude Code-ot. Csak legalább 3 napja megjelent verziók. Ami döntést igényel, rád vár.",
+  "auto_pick": "Válaszd ki, melyek: {n}",
+  "auto_done": "Automatikusan frissült: {n}"
  },
  "el": {
   "update": "Ενημέρωση",
@@ -369,7 +413,11 @@
   "invisible-text": "Περιέχει χαρακτήρες που δεν φαίνονται στην οθόνη.",
   "link-outside": "Περιέχει μια συντόμευση προς κάτι έξω από τον φάκελό του.",
   "twin": "Έχετε ήδη αυτό το skill μέσα σε ένα plugin: αυτό είναι δεύτερο αντίγραφο.",
-  "elsewhere": "Δεν ενημερώνονται από αυτή τη σελίδα: {n}"
+  "elsewhere": "Δεν ενημερώνονται από αυτή τη σελίδα: {n}",
+  "auto_title": "Αυτόματη ενημέρωση",
+  "auto_text": "Μία φορά την ημέρα, όταν ανοίγετε το Claude Code. Μόνο εκδόσεις που κυκλοφορούν τουλάχιστον 3 ημέρες. Ό,τι θέλει απόφαση σας περιμένει.",
+  "auto_pick": "Επιλέξτε ποια: {n}",
+  "auto_done": "Ενημερώθηκαν αυτόματα: {n}"
  },
  "sv": {
   "update": "Uppdatera",
@@ -400,7 +448,11 @@
   "invisible-text": "Den innehåller tecken som inte syns på skärmen.",
   "link-outside": "Den innehåller en genväg till något utanför sin egen mapp.",
   "twin": "Du har redan denna skill i ett plugin: det här är en andra kopia.",
-  "elsewhere": "Uppdateras inte från den här sidan: {n}"
+  "elsewhere": "Uppdateras inte från den här sidan: {n}",
+  "auto_title": "Uppdatera automatiskt",
+  "auto_text": "En gång om dagen, när du öppnar Claude Code. Bara versioner som funnits i minst 3 dagar. Det som kräver ett beslut väntar på dig.",
+  "auto_pick": "Välj vilka: {n}",
+  "auto_done": "Uppdaterade automatiskt: {n}"
  },
  "da": {
   "update": "Opdater",
@@ -431,7 +483,11 @@
   "invisible-text": "Den indeholder tegn, der ikke kan ses på skærmen.",
   "link-outside": "Den indeholder en genvej til noget uden for sin egen mappe.",
   "twin": "Du har allerede denne skill i et plugin: dette er en ekstra kopi.",
-  "elsewhere": "Opdateres ikke fra denne side: {n}"
+  "elsewhere": "Opdateres ikke fra denne side: {n}",
+  "auto_title": "Opdater automatisk",
+  "auto_text": "Én gang om dagen, når du åbner Claude Code. Kun versioner, der har været ude i mindst 3 dage. Det, der kræver en beslutning, venter på dig.",
+  "auto_pick": "Vælg hvilke: {n}",
+  "auto_done": "Opdateret automatisk: {n}"
  },
  "nb": {
   "update": "Oppdater",
@@ -462,7 +518,11 @@
   "invisible-text": "Den inneholder tegn som ikke synes på skjermen.",
   "link-outside": "Den inneholder en snarvei til noe utenfor sin egen mappe.",
   "twin": "Du har allerede denne skillen i en plugin: dette er en ekstra kopi.",
-  "elsewhere": "Oppdateres ikke fra denne siden: {n}"
+  "elsewhere": "Oppdateres ikke fra denne siden: {n}",
+  "auto_title": "Oppdater automatisk",
+  "auto_text": "Én gang om dagen, når du åpner Claude Code. Bare versjoner som har vært ute i minst 3 dager. Det som krever en avgjørelse, venter på deg.",
+  "auto_pick": "Velg hvilke: {n}",
+  "auto_done": "Oppdatert automatisk: {n}"
  },
  "fi": {
   "update": "Päivitä",
@@ -493,7 +553,11 @@
   "invisible-text": "Se sisältää merkkejä, jotka eivät näy näytöllä.",
   "link-outside": "Se sisältää pikakuvakkeen johonkin oman kansionsa ulkopuolelle.",
   "twin": "Sinulla on jo tämä skilli lisäosassa: tämä on toinen kopio.",
-  "elsewhere": "Ei päivitetä tältä sivulta: {n}"
+  "elsewhere": "Ei päivitetä tältä sivulta: {n}",
+  "auto_title": "Päivitä automaattisesti",
+  "auto_text": "Kerran päivässä, kun avaat Claude Coden. Vain vähintään 3 päivää sitten julkaistut versiot. Päätöstä vaativat odottavat sinua.",
+  "auto_pick": "Valitse mitkä: {n}",
+  "auto_done": "Päivitetty automaattisesti: {n}"
  },
  "ru": {
   "update": "Обновить",
@@ -524,7 +588,11 @@
   "invisible-text": "Содержит символы, которые не видны на экране.",
   "link-outside": "Содержит ссылку на что-то за пределами своей папки.",
   "twin": "Этот навык уже есть у вас внутри плагина: это вторая копия.",
-  "elsewhere": "Не обновляются с этой страницы: {n}"
+  "elsewhere": "Не обновляются с этой страницы: {n}",
+  "auto_title": "Обновлять автоматически",
+  "auto_text": "Раз в день, когда вы открываете Claude Code. Только версии, вышедшие не менее 3 дней назад. То, что требует решения, ждёт вас.",
+  "auto_pick": "Выбрать какие: {n}",
+  "auto_done": "Обновлено автоматически: {n}"
  },
  "uk": {
   "update": "Оновити",
@@ -555,7 +623,11 @@
   "invisible-text": "Містить символи, яких не видно на екрані.",
   "link-outside": "Містить посилання на щось поза своєю текою.",
   "twin": "Ця навичка вже є у вас у плагіні: це друга копія.",
-  "elsewhere": "Не оновлюються з цієї сторінки: {n}"
+  "elsewhere": "Не оновлюються з цієї сторінки: {n}",
+  "auto_title": "Оновлювати автоматично",
+  "auto_text": "Раз на день, коли ви відкриваєте Claude Code. Лише версії, що вийшли щонайменше 3 дні тому. Те, що потребує рішення, чекає на вас.",
+  "auto_pick": "Вибрати які: {n}",
+  "auto_done": "Оновлено автоматично: {n}"
  },
  "tr": {
   "update": "Güncelle",
@@ -586,7 +658,11 @@
   "invisible-text": "Ekranda görünmeyen karakterler içeriyor.",
   "link-outside": "Kendi klasörünün dışındaki bir şeye kısayol içeriyor.",
   "twin": "Bu skill zaten bir eklentide var: bu ikinci bir kopya.",
-  "elsewhere": "Bu sayfadan güncellenmeyenler: {n}"
+  "elsewhere": "Bu sayfadan güncellenmeyenler: {n}",
+  "auto_title": "Kendiliğinden güncelle",
+  "auto_text": "Günde bir kez, Claude Code'u açtığınızda. Yalnızca en az 3 gündür yayında olan sürümler. Karar gerektirenler sizi bekler.",
+  "auto_pick": "Hangileri olduğunu seçin: {n}",
+  "auto_done": "Kendiliğinden güncellenen: {n}"
  },
  "ar": {
   "update": "تحديث",
@@ -617,7 +693,11 @@
   "invisible-text": "تحتوي على أحرف لا تظهر على الشاشة.",
   "link-outside": "تحتوي على اختصار إلى شيء خارج مجلدها.",
   "twin": "لديك هذه المهارة بالفعل داخل إضافة: هذه نسخة ثانية.",
-  "elsewhere": "لا يتم تحديثها من هذه الصفحة: {n}"
+  "elsewhere": "لا يتم تحديثها من هذه الصفحة: {n}",
+  "auto_title": "تحديث تلقائي",
+  "auto_text": "مرة في اليوم عند فتح Claude Code. فقط الإصدارات المنشورة منذ 3 أيام على الأقل. وما يحتاج إلى قرار ينتظرك.",
+  "auto_pick": "اختر أيها: {n}",
+  "auto_done": "تم تحديثها تلقائيًا: {n}"
  },
  "he": {
   "update": "עדכון",
@@ -648,7 +728,11 @@
   "invisible-text": "הוא מכיל תווים שלא רואים על המסך.",
   "link-outside": "הוא מכיל קיצור דרך למשהו מחוץ לתיקייה שלו.",
   "twin": "הסקיל הזה כבר קיים אצלך בתוך תוסף: זה עותק שני.",
-  "elsewhere": "לא מתעדכנים מהדף הזה: {n}"
+  "elsewhere": "לא מתעדכנים מהדף הזה: {n}",
+  "auto_title": "עדכון אוטומטי",
+  "auto_text": "פעם ביום, כשפותחים את Claude Code. רק גרסאות שיצאו לפני 3 ימים לפחות. מה שדורש החלטה מחכה לך.",
+  "auto_pick": "בחירה אילו: {n}",
+  "auto_done": "עודכנו אוטומטית: {n}"
  },
  "hi": {
   "update": "अपडेट करें",
@@ -679,7 +763,11 @@
   "invisible-text": "इसमें ऐसे अक्षर हैं जो स्क्रीन पर नहीं दिखते।",
   "link-outside": "इसमें अपने फ़ोल्डर के बाहर की किसी चीज़ का शॉर्टकट है।",
   "twin": "यह स्किल आपके पास पहले से एक प्लगइन में है: यह दूसरी प्रति है।",
-  "elsewhere": "इस पेज से अपडेट नहीं होतीं: {n}"
+  "elsewhere": "इस पेज से अपडेट नहीं होतीं: {n}",
+  "auto_title": "अपने आप अपडेट करें",
+  "auto_text": "दिन में एक बार, जब आप Claude Code खोलते हैं। केवल कम से कम 3 दिन पुराने संस्करण। जिनमें फ़ैसला चाहिए, वे आपका इंतज़ार करते हैं।",
+  "auto_pick": "चुनें कौन-सी: {n}",
+  "auto_done": "अपने आप अपडेट हुईं: {n}"
  },
  "id": {
   "update": "Perbarui",
@@ -710,7 +798,11 @@
   "invisible-text": "Skill ini berisi karakter yang tidak terlihat di layar.",
   "link-outside": "Skill ini berisi pintasan ke sesuatu di luar foldernya.",
   "twin": "Anda sudah punya skill ini di dalam plugin: ini salinan kedua.",
-  "elsewhere": "Tidak diperbarui dari halaman ini: {n}"
+  "elsewhere": "Tidak diperbarui dari halaman ini: {n}",
+  "auto_title": "Perbarui otomatis",
+  "auto_text": "Sekali sehari, saat Anda membuka Claude Code. Hanya versi yang sudah terbit minimal 3 hari. Yang perlu keputusan menunggu Anda.",
+  "auto_pick": "Pilih yang mana: {n}",
+  "auto_done": "Diperbarui otomatis: {n}"
  },
  "vi": {
   "update": "Cập nhật",
@@ -741,7 +833,11 @@
   "invisible-text": "Nó chứa các ký tự không nhìn thấy trên màn hình.",
   "link-outside": "Nó chứa lối tắt đến thứ gì đó ngoài thư mục của mình.",
   "twin": "Bạn đã có skill này trong một plugin: đây là bản sao thứ hai.",
-  "elsewhere": "Không cập nhật từ trang này: {n}"
+  "elsewhere": "Không cập nhật từ trang này: {n}",
+  "auto_title": "Tự động cập nhật",
+  "auto_text": "Mỗi ngày một lần, khi bạn mở Claude Code. Chỉ những phiên bản đã phát hành ít nhất 3 ngày. Những gì cần quyết định sẽ chờ bạn.",
+  "auto_pick": "Chọn skill nào: {n}",
+  "auto_done": "Đã tự động cập nhật: {n}"
  },
  "th": {
   "update": "อัปเดต",
@@ -772,7 +868,11 @@
   "invisible-text": "มีอักขระที่มองไม่เห็นบนหน้าจอ",
   "link-outside": "มีทางลัดไปยังสิ่งที่อยู่นอกโฟลเดอร์ของตัวเอง",
   "twin": "คุณมีสกิลนี้อยู่ในปลั๊กอินแล้ว นี่คือสำเนาที่สอง",
-  "elsewhere": "อัปเดตจากหน้านี้ไม่ได้: {n}"
+  "elsewhere": "อัปเดตจากหน้านี้ไม่ได้: {n}",
+  "auto_title": "อัปเดตอัตโนมัติ",
+  "auto_text": "วันละครั้งเมื่อคุณเปิด Claude Code เฉพาะเวอร์ชันที่ออกมาแล้วอย่างน้อย 3 วัน ส่วนที่ต้องตัดสินใจจะรอคุณ",
+  "auto_pick": "เลือกรายการ: {n}",
+  "auto_done": "อัปเดตอัตโนมัติแล้ว: {n}"
  },
  "ja": {
   "update": "更新",
@@ -803,7 +903,11 @@
   "invisible-text": "画面に表示されない文字が含まれています。",
   "link-outside": "自分のフォルダーの外にあるものへのショートカットが含まれています。",
   "twin": "このスキルはすでにプラグインに含まれています。これは2つ目のコピーです。",
-  "elsewhere": "このページからは更新できません：{n}"
+  "elsewhere": "このページからは更新できません：{n}",
+  "auto_title": "自動で更新",
+  "auto_text": "1日1回、Claude Code を開いたとき。公開から3日以上たった版だけです。判断が必要なものは待っています。",
+  "auto_pick": "対象を選ぶ：{n}",
+  "auto_done": "自動で更新：{n}"
  },
  "ko": {
   "update": "업데이트",
@@ -834,7 +938,11 @@
   "invisible-text": "화면에 보이지 않는 문자가 들어 있습니다.",
   "link-outside": "자체 폴더 밖의 항목으로 가는 바로가기가 들어 있습니다.",
   "twin": "이 스킬은 이미 플러그인에 들어 있습니다. 이것은 두 번째 사본입니다.",
-  "elsewhere": "이 페이지에서 업데이트할 수 없음: {n}"
+  "elsewhere": "이 페이지에서 업데이트할 수 없음: {n}",
+  "auto_title": "자동 업데이트",
+  "auto_text": "하루에 한 번, Claude Code를 열 때. 공개된 지 3일이 지난 버전만 업데이트합니다. 결정이 필요한 것은 기다립니다.",
+  "auto_pick": "대상 선택: {n}",
+  "auto_done": "자동 업데이트됨: {n}"
  },
  "zh": {
   "update": "更新",
@@ -865,6 +973,10 @@
   "invisible-text": "其中包含屏幕上看不见的字符。",
   "link-outside": "其中包含指向自身文件夹之外的快捷方式。",
   "twin": "你已经在一个插件中有这个技能：这是第二份副本。",
-  "elsewhere": "无法从此页面更新：{n}"
+  "elsewhere": "无法从此页面更新：{n}",
+  "auto_title": "自动更新",
+  "auto_text": "每天一次，在你打开 Claude Code 时。只安装发布满 3 天的版本。需要你决定的会等你处理。",
+  "auto_pick": "选择哪些：{n}",
+  "auto_done": "已自动更新：{n}"
  }
 }

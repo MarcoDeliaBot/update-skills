@@ -820,7 +820,7 @@ def open_at(r, *commits):
         yield repo
 
 
-def review(item, r):
+def review(item, r, note=True):
     """What the new version changes: (summary, lines of the difference)."""
     with open_at(r, r["base"], r["latest"]) as repo:
         old = repo.tree(r["base"], r["path"]) if r["base"] else {}
@@ -838,10 +838,11 @@ def review(item, r):
            "published_less_than_3_days_ago": time.time() - when < FRESH, "versions": [f"{day(v['time'])} {v['subject']}" for v in r.get("versions", [])[:20]],
            "added": sorted(f for f in new if f not in old), "removed": sorted(f for f in old if f not in new),
            "changed": sorted(f for f in new if f in old and old[f] != new[f]), "your_edits": r["edited"], "your_files": r["extra"], "signs": signs}
-    with LOCK:
+    with LOCK if note else contextlib.nullcontext():
         state = load_state()
         state["reviewed"][item["id"]] = {"to": r["latest"], "high": any(s["level"] == "high" for s in signs)}
-        write_json(STATE, state)
+        if note:
+            write_json(STATE, state)
     return out, ["".join(c if c == "\t" or c.isprintable() and not hidden(c) else "\u25a1" for c in ln) for ln in diff.split("\n")]
 
 
@@ -1038,12 +1039,13 @@ def cmd_update(a):
     return 0 if out["updated"] else 1
 
 
-def renew(item, r, discard=False, project=None):
+def renew(item, r, discard=False, project=None, auto=False):
     """Install the version in r, look again at what is on the disk, and remember how to go back."""
     if item["kind"] == "claude.ai":
         raise Stop("this skill lives in the claude.ai account: use `package`, then the user uploads the file there")
     kept, extra = install(item, r, r["latest"], discard)
-    past = {"before": r["base"], "after": r["latest"], "url": r["url"], "ref": r.get("ref"), "path": r["path"], "clean": not r["edited"], "mark": fingerprint(item["path"])}
+    past = {"before": r["base"], "after": r["latest"], "url": r["url"], "ref": r.get("ref"), "path": r["path"], "clean": not r["edited"], "mark": fingerprint(item["path"]),
+            "time": int(time.time()), "auto": auto}
     now = {**r, "base": r["latest"]}  # merged files match no version: remember which one they came from
     with LOCK:
         state = load_state()
@@ -1057,6 +1059,50 @@ def renew(item, r, discard=False, project=None):
         write_json(STATE, state)
     done = after["status"] in ("current", "edited") or after.get("base") == r["latest"]
     return {"updated": done, "skill": item["id"], "to": r["latest"], "status_now": after["status"], "your_edits_kept": kept, "your_files_kept": extra}
+
+
+# ---------------------------------------------------------------- without asking
+
+AUTO = HOME / "auto.json"  # {"all": true or false, "skills": {id: true or false}}: a skill's own choice wins
+
+
+def by_itself(skill):
+    a = read_json(AUTO, {})
+    return bool(a.get("skills", {}).get(skill, a.get("all", False)))
+
+
+def choose(on, skills=None):
+    """Everything, or only these. The choice for everything clears the single ones."""
+    with LOCK:
+        a = read_json(AUTO, {})
+        write_json(AUTO, {"all": a.get("all", False), "skills": {**a.get("skills", {}), **{s: on for s in skills}}} if skills else {"all": on, "skills": {}})
+
+
+def can_choose(state, project=None):
+    """The skills that can be updated without asking: known origin, and nobody else already does it."""
+    return [i for i in installed(project) if i["kind"] != "claude.ai" and not i.get("auto_update")
+            and state["results"].get(i["id"], {}).get("status") in ("current", "edited", "update", "update-edited")]
+
+
+def settled(item, r):
+    """The newest version that has been public for 3 days: a bad one is usually found and removed in the first hours. None if there is none."""
+    limit = time.time() - FRESH
+    if r.get("time", 0) <= limit:
+        return r
+    if other_way(item):
+        return None  # its program knows only the latest
+    for n, v in enumerate(r.get("versions", [])):
+        if v["time"] <= limit:
+            return {**r, "latest": v["commit"], "time": v["time"], "versions": r["versions"][n:], "behind": r["behind"] - n}
+    return None
+
+
+def cmd_auto(a):
+    state = load_state()
+    items = can_choose(state, a.project)
+    if a.what != "status":
+        choose(a.what == "on", [pick(items, n)["id"] for n in a.names])
+    print(json.dumps({"all": bool(read_json(AUTO, {}).get("all")), "on": [i["id"] for i in items if by_itself(i["id"])], "off": [i["id"] for i in items if not by_itself(i["id"])]}, indent=2, ensure_ascii=False))
 
 
 def cmd_undo(a):
@@ -1334,7 +1380,12 @@ def cmd_check(a):
         save(True, more)
         state = load_state()
     if a.quiet:
-        popup(project=a.project)
+        done = []
+        if AUTO.is_file() and not os.environ.get("CLAUDE_CODE_REMOTE"):
+            with contextlib.suppress(Exception):  # tomorrow is another day; the notice of what waits must still come out
+                import window
+                done = window.without_asking(a.project)
+        popup(project=a.project, done=done)
         return
     if a.json:
         print(json.dumps({"results": [{**{k: i[k] for k in ("id", "path", "by", "auto_update") if k in i}, **fresh[i["id"]]} for i in chosen]}, indent=2, ensure_ascii=False))
@@ -1501,13 +1552,14 @@ def was_written(transcript, count, first):
 
 
 # Windows 11 shows a pop-up only for a program it finds in the Start menu; for any other name it says yes and files it away unseen (checked on a
-# real screen). So this adds one entry there, for this user only, that opens the project page. If that fails, PowerShell's own name is used.
+# real screen). So this adds one entry there, for this user only, that opens the window. If that fails, PowerShell's own name is used.
 WINDOWS_POPUP = r"""
 $ErrorActionPreference = 'Stop'
 $id = 'MarcoDeliaBot.UpdateSkills'
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) "$env:UPDATE_SKILLS_NAME.lnk"
 try {
-  if (-not (Test-Path $link)) {
+  $shell = New-Object -ComObject WScript.Shell
+  if (-not (Test-Path $link) -or $shell.CreateShortcut($link).Arguments -ne $env:UPDATE_SKILLS_OPENS) {
     Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
 [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink {}
@@ -1524,9 +1576,9 @@ public static class UpdateSkillsLink {
   }
 }
 "@
-    $new = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    $new = $shell.CreateShortcut($link)
     $new.TargetPath = Join-Path $env:SystemRoot 'explorer.exe'
-    $new.Arguments = 'https://github.com/MarcoDeliaBot/update-skills'
+    $new.Arguments = $env:UPDATE_SKILLS_OPENS
     $new.IconLocation = "$env:UPDATE_SKILLS_ICON,0"
     $new.Save()
     [UpdateSkillsLink]::Name($link, $id)
@@ -1574,7 +1626,7 @@ def say(key):
 PROJECTS = 7  # what fits above the buttons: with more, Windows leaves the buttons out without a word (seen on a real screen)
 
 
-def toast(head, groups, see, update=None):
+def toast(head, groups, see, update=None, note=""):
     """It stays on the screen until the user chooses. One line for each project and one with its skills: the window shows them all.
     "Later" is Windows' own button, in the language of Windows; the cross closes."""
     safe = lambda t: html.escape(clean(t, 300))
@@ -1589,7 +1641,7 @@ def toast(head, groups, see, update=None):
     # Few blocks, because each adds an empty space; not one alone, because Windows cuts a block that is too tall.
     rows = "".join(f'<group><subgroup>{"".join(texts[n:n + 4])}</subgroup></group>' for n in range(0, len(texts), 4))
     button = lambda link, words: f'<action activationType="protocol" arguments="{html.escape(link)}" content="{safe(words)}"/>'
-    return (f'<toast scenario="reminder" activationType="protocol" launch="{html.escape(see)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{rows}</binding></visual>'
+    return (f'<toast scenario="reminder" activationType="protocol" launch="{html.escape(see)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{f"<text>{safe(note)}</text>" if note else ""}{rows}</binding></visual>'
             '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'
             + (button(update, say("update")) if update else "") + button(see, SEE[language()]) +
             '<action activationType="system" arguments="snooze" hint-inputId="later" content=""/>'
@@ -1617,22 +1669,30 @@ def popup_command(head, line, system=sys.platform):
     return None
 
 
-def popup(force=False, project=None):
-    """One pop-up for each new set of updates, and again after a week if it is still waiting. True if the computer took it."""
+def popup(force=False, project=None, done=()):
+    """`done`: [(project, name)] just updated without asking. One pop-up for each new set of updates, and again after a week if it is still waiting. True if the computer took it."""
     if not force and (os.environ.get("CLAUDE_CODE_REMOTE") or os.environ.get("UPDATE_SKILLS_POPUP") == "off"):
         return False
     state = load_state()
     todo = waiting(state, project)
-    if not todo or not force and time.time() < state.get("quiet_until", 0):
+    if not (todo or done) or not force and time.time() < state.get("quiet_until", 0):
         return False
     file = HOME / "popup.json"
     last = read_json(file, {})
     seen = set(last.get("seen", [])) if isinstance(last, dict) else set()
     marks = {f"{n}@{latest}" for n, latest in todo}
-    if not force and marks <= seen and time.time() - last.get("at", 0) < 7 * 86400:
+    news = bool(todo) and (force or not marks <= seen or time.time() - last.get("at", 0) >= 7 * 86400)
+    if not news and not done:
         return False
     before, after = WORDS[language()].split("{names}")
     head, line = before.format(n=headline(todo)[0]).rstrip(" (（"), headline(todo)[1] + after.lstrip(")）")
+    groups, note = by_project(state, project), say("auto_done").format(n=len(done)) if done else ""
+    if not news:
+        names = {}
+        for p, n in done:
+            names.setdefault(p, []).append(n)
+        head, line, note, groups = note, ", ".join(n for _, n in done), "", sorted(names.items(), key=lambda g: -len(g[1]))
+    see, update = buttons(project) if os.name == "nt" else ("", None)
     cmd = popup_command(head, line)
     if not cmd:
         return False
@@ -1640,7 +1700,7 @@ def popup(force=False, project=None):
         if os.name == "nt":  # a copy, because the plugin's folder changes at each version
             HOME.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ICONS / "icon.ico", HOME / "icon.ico")
-    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, by_project(state, project), *buttons(project)) if os.name == "nt" else "", UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
+    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, groups, see, update if news else None, note), UPDATE_SKILLS_OPENS=f'"{see.split("&p=")[0]}"', UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
     with contextlib.suppress(OSError):
         os.chdir(Path.home())  # do not keep the user's project folder busy
     try:
@@ -1649,7 +1709,8 @@ def popup(force=False, project=None):
         return False
     if done.returncode:
         return False
-    write_json(file, {"seen": sorted(marks), "at": int(time.time())})
+    if news:
+        write_json(file, {"seen": sorted(marks), "at": int(time.time())})
     return True
 
 
@@ -1777,6 +1838,9 @@ def main():
     add("skip", cmd_skip, "say nothing about this version", "name")
     add("quiet", cmd_quiet, "no notices for some days").add_argument("--days", type=float, default=7)
     add("popup", cmd_popup, "the computer's own notification").add_argument("--now", action="store_true", help="show it even if it was already shown")
+    s = add("auto", cmd_auto, "update without asking: everything, or only the skills named")
+    s.add_argument("what", choices=("on", "off", "status"))
+    s.add_argument("names", nargs="*")
     s = add("window", cmd_window, "a page on this computer that shows what changes, with buttons to update")
     s.add_argument("--update", action="store_true", help="also start the updates that need no decision")
     s.add_argument("--no-browser", action="store_true", help="only print the address")

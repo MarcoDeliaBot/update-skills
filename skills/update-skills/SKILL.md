@@ -33,6 +33,10 @@ If nothing is new, say so in one line and stop.
 
 `skills window` opens a page on the user's computer with every update, what it changes in the user's language, and buttons to update and undo. It is the shortest way when there are many: offer it, or open it when the user asks to see or to choose. Run it in the background, because it stays open until the user leaves it. `--update` also starts at once the updates that need no decision: use it only after the user's yes. It is of no use in a sandbox or on a computer without a screen; there, go on below. In the window, skills that need their project's own installer send the user back to you, with the name of the project.
 
+## Without asking
+
+`skills auto on` updates by itself, once a day, everything that needs no decision; `skills auto on NAME NAME` only those skills, `skills auto off [NAME]` stops, `skills auto status` tells. Turn it on only if the user asks for it, and say what it does: only versions public for 3 days, never one with serious signs, differences from the author's versions or an installer of its own. The same choice is in the window, with boxes to tick. Plugins can also be updated by Claude Code itself: `/plugin`, Marketplaces, auto-update, for a whole marketplace at a time.
+
 ## 2. Show what changes
 
 For each skill to update run `skills changes NAME`. Then tell the user, for each skill in two or three lines:

@@ -20,6 +20,14 @@ On Windows the notification has buttons that work without a chat:
 
 ![The window: skills by project, what changes in each, and the buttons to update or undo.](docs/images/window.png)
 
+### Without asking you
+
+In the window, tick **Update by themselves**: for everything, for the skills of one project, or for single skills. It is off until you turn it on.
+
+- It works once a day, when you open Claude Code, and tells you what it updated. For two weeks you can read what changed and undo it.
+- It takes only versions that have been public for at least 3 days.
+- It never decides for you: copies that differ from the author's versions, serious signs and skills that need their project's installer wait for you.
+
 On Mac and Linux the notification has no buttons. Ask Claude to open the window of Update Skills.
 
 The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
@@ -82,6 +90,7 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 | Shows changes | ✅ | ✅ | ❌ | ❌ | 🟡 | – | 🟡 | – | 🟡 |
 | Points out risks | ✅ | 🟡 | ❌ | – | ❌ | ✅ | – | – | – |
 | Updates | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Updates by itself | ✅ | 🟡 | ❌ | ❌ | – | – | – | ❌ | ❌ |
 | Keeps your edits | ✅ | 🟡 | – | – | 🟡 | – | ✅ | ❌ | – |
 | Can go back | ✅ | 🟡 | – | – | ✅ | ✅ | – | – | – |
 | Programs covered | 3¹ | 6 | 1 | 2 | 60+ | 70+ | 1 | 70+ | 6 |
@@ -93,7 +102,7 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 
 What 🟡 means, project by project:
 
-- **agent-skills-updater:** its daily timer is ready only on Linux; it lists new scripts, not other risks; a skill you edited is left as it is; it keeps backups, to be put back by hand.
+- **agent-skills-updater:** its daily timer is ready only on Linux, and leaves new scripts to you; it lists new scripts, not other risks; a skill you edited is left as it is; it keeps backups, to be put back by hand.
 - **skill-updates:** it can propose where a skill comes from, and you approve it.
 - **skill-check:** it compares hand-copied skills only if their source is written inside.
 - **skill-update:** it shows how many files change, not which text; an edited skill is backed up and then replaced, or left alone if you ask.
@@ -109,7 +118,7 @@ Checked on 31 December 2026. We ran Update Skills, `npx skills` and skills-updat
 - The signs it reports (new programs, network use, hidden text, access to keys...) are reasons to look, not a verdict. No signs does not mean safe.
 - Skills in your claude.ai account cannot be replaced from a computer: it prepares the file, you upload it.
 - `gh skill`, git clones and plugins are updated by their own program, which installs the latest version.
-- On Windows the notification needs an entry in the Start menu, "Update Skills for Claude". Its buttons need one entry in your user's registry, `HKCU\Software\Classes\update-skills`. Both stay there if you remove the plugin: delete them by hand. `UPDATE_SKILLS_POPUP=off` turns the notification off.
+- On Windows the notification needs an entry in the Start menu, "Update Skills for Claude", which also opens the window. Its buttons need one entry in your user's registry, `HKCU\Software\Classes\update-skills`. Both stay there if you remove the plugin: delete them by hand. `UPDATE_SKILLS_POPUP=off` turns the notification off.
 - Cursor's own marketplace plugins are not checked: Cursor does not say where it keeps them.
 - This is an independent project, not made by Anthropic, OpenAI or Cursor.
 

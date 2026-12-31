@@ -1,5 +1,5 @@
 """Each test builds a real git repository and a real skills folder. No network."""
-import json, os, subprocess, sys, tempfile, unittest
+import json, os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "skills" / "update-skills" / "scripts" / "update_skills.py"
@@ -29,7 +29,7 @@ class Base(unittest.TestCase):
     def git(self, *a):
         return subprocess.run(["git", *a], cwd=self.repo, check=True, capture_output=True, text=True).stdout.strip()
 
-    def publish(self, files, msg="change", base="skills/demo"):
+    def publish(self, files, msg="change", base="skills/demo", days=0):
         for f, text in files.items():
             p = self.repo / base / f
             if text is None:
@@ -38,7 +38,8 @@ class Base(unittest.TestCase):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(text.encode() if isinstance(text, str) else text)
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", msg)
+        when = {"GIT_COMMITTER_DATE": f"@{int(time.time() - days * 86400)} +0000"}
+        subprocess.run(["git", "commit", "-q", "-m", msg], cwd=self.repo, check=True, capture_output=True, env={**os.environ, **when})
         return self.git("rev-parse", "HEAD")
 
     def install(self, files=None, name="demo", root=None):

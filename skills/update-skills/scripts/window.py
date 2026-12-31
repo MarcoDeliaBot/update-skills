@@ -82,20 +82,35 @@ def clicked(url):
 # ---------------------------------------------------------------- the work
 
 class Work:
-    def __init__(self, project=None):
+    def __init__(self, project=None, alone=False):
+        """`alone`: nobody is looking, only the skills that the user left to it."""
+        self.alone = alone
         self.project, self.rows, self.order, self.lock = project, {}, [], u.LOCK
-        self.repos, self.busy, self.queue, self.auto, self.seen = {}, 0, ThreadPoolExecutor(6), False, time.time()
+        self.repos, self.busy, self.queue, self.auto, self.seen = {}, 0, ThreadPoolExecutor(6), alone, time.time()
         self.writers = ThreadPoolExecutor(3)
         state = u.load_state()
         inside = set()  # skills that a plugin already brings: the copy outside it is a second one
         for i in u.installed(project):
             if i["kind"] == "plugin":
                 inside |= {(u.project_of(i, state["results"].get(i["id"], {})), p.parent.name) for p in Path(i["path"]).glob("**/SKILL.md")}
+        self.past = {}
         for i in u.to_update(state, project):
             r = state["results"][i["id"]]
+            if alone:
+                r = u.by_itself(i["id"]) and u.settled(i, r)
+                if not r:
+                    continue
             self.rows[i["id"]] = {"id": i["id"], "name": i["name"], "project": u.project_of(i, r), "url": r["url"], "state": "reading",
                                   "place": i["id"].split(":")[0], "edited": bool(r.get("edited")), "when": r.get("time", 0),
                                   "behind": r.get("behind") or 0, "to": r["latest"], "twin": i["kind"] != "plugin" and (u.project_of(i, r), i["name"]) in inside, "points": [], "titles": [], "signs": [], "why": "", "need": ""}
+        for i in [] if alone else u.installed(project):  # what was done in the last two weeks can still be read and undone
+            h = state["history"].get(i["id"], {})
+            if i["id"] not in self.rows and time.time() - h.get("time", 0) < 14 * 86400:
+                self.past[i["id"]] = r = {"status": "update", "base": h["before"], "latest": h["after"], "url": h["url"], "ref": h.get("ref"), "path": h["path"], "time": h["time"],
+                                          "edited": [], "extra": [], "versions": []}
+                self.rows[i["id"]] = {"id": i["id"], "name": i["name"], "project": u.project_of(i, r), "url": r["url"], "state": "reading", "place": i["id"].split(":")[0],
+                                      "edited": False, "when": 0, "behind": 0, "to": h["after"], "twin": False, "points": [], "titles": [], "signs": [], "why": "", "need": "",
+                                      "past": True, "undo": h.get("clean", False)}
         size = {}
         for x in self.rows.values():
             size[x["project"]] = size.get(x["project"], 0) + 1
@@ -135,6 +150,10 @@ class Work:
                 state = u.load_state()
                 state["results"][k] = r
                 u.write_json(u.STATE, state)
+        if self.alone:
+            r = u.settled(item, r) if r["status"].startswith("update") else r
+            if not r:
+                raise u.Stop("the new version is too recent")
         return item, r
 
     def read(self, ids):
@@ -142,13 +161,18 @@ class Work:
         for k in ids:
             try:
                 with self.repos[self.rows[k]["url"]]:
+                    if k in self.past:
+                        out, diff = u.review(u.pick(u.installed(self.project), k), self.past[k], note=False)
+                        self.set(k, state="done", link=compare_page(self.past[k]))
+                        asked.append((k, out, diff))
+                        continue
                     item, r = self.fresh(k)
                     if not r["status"].startswith("update"):
                         self.set(k, state="done")
                         continue
                     out, diff = u.review(item, r)
             except Exception as e:
-                self.set(k, state="failed", why=reason(e))
+                self.set(k, state="done" if k in self.past else "failed", plain=True, why=reason(e))
                 continue
             high = [s for s in out["signs"] if s["level"] == "high"]
             signs = [f"{s['where']}  {s['text']}" for s in high]
@@ -159,13 +183,14 @@ class Work:
                      link=compare_page(r), new=[f"{s['sign']}: {s['where']}" for s in out["signs"] if s["level"] != "high"][:12])
             asked.append((k, out, diff))
         with self.lock:  # one that needs the project's installer means that all of its family do
-            family = [self.rows[k] for k in ids if not k.startswith(("plugin:", "codex-plugin:", "claude.ai:"))]
+            family = [self.rows[k] for k in ids if k not in self.past and not k.startswith(("plugin:", "codex-plugin:", "claude.ai:"))]
             if any(x["need"] == "installer" for x in family):
                 for x in family:
                     x["need"] = "installer"
             for k, _, _ in asked:  # all together: before the last one is read, nobody knows whether the family needs its installer
-                self.rows[k]["state"] = "ready"
-        for n in range(0, len(asked), 7):
+                if k not in self.past:
+                    self.rows[k]["state"] = "ready"
+        for n in range(0, 0 if self.alone else len(asked), 7):
             self.start(self.writers, self.explain, asked[n:n + 7])
         if self.auto:
             self.update_easy(ids)
@@ -227,7 +252,7 @@ class Work:
                         self.its_own_program(item, way)
                         self.set(k, state="done", undo=False)
                         continue
-                    out = u.renew(item, r, project=self.project)
+                    out = u.renew(item, r, project=self.project, auto=self.alone)
                     if not out["updated"]:
                         raise u.Stop("the files do not match the new version")
                     self.set(k, state="done", undo=not r["edited"])
@@ -262,7 +287,17 @@ class Work:
     def view(self):
         with self.lock:
             self.seen = time.time()
-            return {"rows": [{a: b for a, b in self.rows[k].items() if a != "url"} for k in self.order], "busy": self.busy > 0, "auto": self.auto}
+            return {"rows": [{a: b for a, b in self.rows[k].items() if a != "url"} for k in self.order], "busy": self.busy > 0, "choice": self.choice()}
+
+    def choice(self):
+        """What is updated without asking. Read again only when the file changes: the page asks every second."""
+        mark = u.AUTO.stat().st_mtime_ns if u.AUTO.is_file() else 0
+        if getattr(self, "chosen", (None,))[0] != mark:
+            state = u.load_state()
+            self.chosen = mark, {"all": bool(u.read_json(u.AUTO, {}).get("all")), "skills": [
+                {"id": i["id"], "name": i["name"], "place": i["id"].split(":")[0], "project": u.project_of(i, state["results"][i["id"]]), "on": u.by_itself(i["id"])}
+                for i in u.can_choose(state, self.project)]}
+        return self.chosen[1]
 
 
 def reason(e):
@@ -388,6 +423,12 @@ def server(work):
                     work.update(list(body["skills"]), dict(body["skills"]))
                 elif what == "undo" and body["skill"] in work.rows and work.rows[body["skill"]].get("undo"):
                     work.start(work.queue, work.undo, body["skill"])
+                elif what == "choice":
+                    known = {x["id"] for x in work.choice()["skills"]}
+                    if body.get("skills") is None:
+                        u.choose(body["on"] is True)
+                    elif known.issuperset(body["skills"]) and body["skills"]:
+                        u.choose(body["on"] is True, list(body["skills"]))
                 elif what == "auto":
                     work.auto = True
                     work.update_easy()
@@ -418,6 +459,20 @@ def already_open(update, project):
         return address
     except (OSError, ValueError, KeyError):
         return None
+
+
+def without_asking(project=None):
+    """The daily check calls it: update what the user left to it. Returns [(project, name)]."""
+    if already_open(False, project):
+        return []  # the user is deciding right now
+    with u.shared():
+        work = Work(project, alone=True)
+        until = time.time() + 1800
+        while work.busy and time.time() < until:
+            time.sleep(.5)
+        for pool in (work.queue, work.writers):
+            pool.shutdown(wait=True)
+        return list(dict.fromkeys((x["project"], x["name"]) for x in (work.rows[k] for k in work.order) if x["state"] == "done"))
 
 
 def main(update=False, project=None, quiet=False):
