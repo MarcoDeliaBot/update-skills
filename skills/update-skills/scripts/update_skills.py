@@ -256,7 +256,9 @@ class Repo:
         blobs = [b for b in dict.fromkeys(blobs) if b not in self.here]
         self.here.update(blobs)
         if len(blobs) > 1:
-            git(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin", *blobs[:300]], self.dir, ok=True)
+            # Without "noop" git refuses the answer, and each file is then downloaded alone: a minute instead of a second for 300 files.
+            git(["-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin"],
+                self.dir, ok=True, feed="".join(b + "\n" for b in blobs).encode())
 
     def blob(self, sha):
         return git(["cat-file", "blob", sha], self.dir, binary=True)

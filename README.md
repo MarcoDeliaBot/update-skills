@@ -12,7 +12,15 @@ You install a skill. Its author improves it. Nobody tells you. Update Skills doe
 
 It reaches you in two ways: a notification of your computer (Windows, Mac, Linux), once for each new set of updates, and this line in every chat, as long as something is waiting. If Claude forgets to write the line, it is asked again.
 
-On Windows the notification lists the skills by project and has buttons. "See what changes" opens the Claude app with the request already written: you only send it. The others put it off or close it.
+On Windows the notification has buttons that work without a chat:
+
+- **Update** opens a window and installs at once every update that needs no decision. It leaves for you the skills you edited, those with serious signs, and those that need their project's own installer.
+- **See what changes** opens the same window and touches nothing. For each skill it says in your language what gets better, with a button to update it. After an update there is a button to undo it.
+- **Snooze** brings the notification back after 1 or 24 hours.
+
+![The window: skills by project, what changes in each, and the buttons to update or undo.](docs/images/window.png)
+
+On Mac and Linux the notification has no buttons. Ask Claude to open the window of Update Skills.
 
 The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
 
@@ -101,13 +109,17 @@ Checked on 31 December 2026. We ran Update Skills, `npx skills` and skills-updat
 - The signs it reports (new programs, network use, hidden text, access to keys...) are reasons to look, not a verdict. No signs does not mean safe.
 - Skills in your claude.ai account cannot be replaced from a computer: it prepares the file, you upload it.
 - `gh skill`, git clones and plugins are updated by their own program, which installs the latest version.
-- On Windows the notification needs an entry in the Start menu, "Update Skills for Claude". It stays there if you remove the plugin: delete it by hand. `UPDATE_SKILLS_POPUP=off` turns the notification off.
+- On Windows the notification needs an entry in the Start menu, "Update Skills for Claude". Its buttons need one entry in your user's registry, `HKCU\Software\Classes\update-skills`. Both stay there if you remove the plugin: delete them by hand. `UPDATE_SKILLS_POPUP=off` turns the notification off.
 - Cursor's own marketplace plugins are not checked: Cursor does not say where it keeps them.
 - This is an independent project, not made by Anthropic, OpenAI or Cursor.
 
 ## What leaves your computer
 
-Requests to the git servers your skills come from. Only when you ask to find a lost origin, the skill's name also goes to the skills.sh search. Nothing else.
+- Requests to the git servers your skills come from.
+- When you open the window, the public differences between your version and the new one go to your own Claude Code, which explains them in your language (model Haiku, no tools). It uses a little of your Claude plan, once for each new version. `UPDATE_SKILLS_EXPLAIN=off` shows the author's own titles instead.
+- Only when you ask to find a lost origin, the skill's name also goes to the skills.sh search.
+
+The window is served by your computer to itself, at an address with a secret that changes each time. It closes by itself when you leave it.
 
 ## For authors
 

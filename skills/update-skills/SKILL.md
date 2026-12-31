@@ -29,6 +29,10 @@ Run `skills check`. It compares file contents with the published history, so ver
 
 If nothing is new, say so in one line and stop.
 
+## The window
+
+`skills window` opens a page on the user's computer with every update, what it changes in the user's language, and buttons to update and undo. It is the shortest way when there are many: offer it, or open it when the user asks to see or to choose. Run it in the background, because it stays open until the user leaves it. `--update` also starts at once the updates that need no decision: use it only after the user's yes. It is of no use in a sandbox or on a computer without a screen; there, go on below. In the window, skills that need their project's own installer send the user back to you, with the name of the project.
+
 ## 2. Show what changes
 
 For each skill to update run `skills changes NAME`. Then tell the user, for each skill in two or three lines:
@@ -59,7 +63,7 @@ Ask once for all of them, with your advice. If you have a tool that shows choice
 
 Check the result: `updated` must be `true`. Then say what was updated, what was not and why. A new session loads the new text.
 
-`skills undo NAME` goes back by downloading the previous version again; no copies are kept on the disk. It is refused after a merge with the user's edits, so say that before such an update. `skills skip NAME` keeps quiet about that skill until its next version. The notice comes twice: as a notification of the computer, once for each new set of updates (on Windows with buttons: see what changes, later, close), and as a line in every chat while something is waiting. If the user finds it too much, offer `skills quiet --days 7`. If they never saw it, run `skills popup --now` and ask whether it appeared at the corner of the screen; if not, the computer has notifications or "do not disturb" set against it. `UPDATE_SKILLS_POPUP=off` keeps only the line in the chat.
+`skills undo NAME` goes back by downloading the previous version again; no copies are kept on the disk. It is refused after a merge with the user's edits, so say that before such an update. `skills skip NAME` keeps quiet about that skill until its next version. The notice comes twice: as a notification of the computer, once for each new set of updates (on Windows with buttons: update, see what changes, later), and as a line in every chat while something is waiting. If the user finds it too much, offer `skills quiet --days 7`. If they never saw it, run `skills popup --now` and ask whether it appeared at the corner of the screen; if not, the computer has notifications or "do not disturb" set against it. `UPDATE_SKILLS_POPUP=off` keeps only the line in the chat.
 
 ## 4. Find where a skill comes from
 

@@ -103,6 +103,13 @@ class Checking(Base):
         self.link()
         self.assertEqual(self.one()["status"], "edited")
 
+    def test_many_files_come_with_one_request(self):
+        self.publish({f"f{n}.md": f"{n}\n" for n in range(30)})
+        code = ("import sys, os; sys.path.insert(0, sys.argv[1]); import update_skills as u; r = u.Repo(sys.argv[2]); b = [s for s, _ in r.tree(r.head, 'skills/demo').values()]; "
+                "r.bring(b); os.environ['GIT_NO_LAZY_FETCH'] = '1'; print(len(b), len([r.blob(x) for x in b])); r.close()")
+        p = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent), f"file://{self.repo}"], env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.stdout.split(), ["32", "32"], p.stderr)
+
     def test_edits_plus_a_new_version_of_another_file(self):
         self.install({"SKILL.md": MD.replace("line two", "my line"), "ref.md": "a\n"})
         self.publish({"ref.md": "b\n"})
