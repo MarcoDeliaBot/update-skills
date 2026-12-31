@@ -1523,7 +1523,7 @@ def where_to_ask():
     return "https://github.com/MarcoDeliaBot/update-skills"
 
 
-LINES = 18  # what fits above the buttons
+LINES = 19  # what fits above the buttons
 
 
 def toast(head, groups, link):
@@ -1542,7 +1542,7 @@ def toast(head, groups, link):
         left -= lines[0] - 1
     blocks, tall = [""], 0
     for t, n in zip(texts, lines):
-        if tall and tall + n > LINES // 2:
+        if tall and tall + n > 11:
             blocks, tall = blocks + [""], 0
         blocks[-1] += f'<text hint-style="caption" hint-wrap="true" hint-maxLines="{n}">{safe(t)}</text>'
         tall += n
