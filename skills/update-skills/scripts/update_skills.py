@@ -595,6 +595,27 @@ def compare_plugin(item):
         repo.close()
 
 
+def head_now(url, ref):
+    key = ("head", url, ref)
+    if POOL is None or key not in POOL:
+        try:
+            head = (git(["ls-remote", "--", url, ref or "HEAD"], timeout=30) or "").split("\t")[0]
+        except Stop:
+            head = ""
+        if POOL is None:
+            return head
+        POOL[key] = head
+    return POOL[key]
+
+
+def still(item, old, mark=None):
+    """The same files here and the same commit there as at the last check."""
+    o = item["origin"]
+    if not o or item["kind"] == "plugin" or not old.get("head") or (old.get("url"), old.get("ref")) != (o["url"], o.get("ref")) or len(o.get("ref") or "") == 40:
+        return False
+    return old["mark"] == (mark or fingerprint(item["path"])) and head_now(o["url"], o.get("ref")) == old["head"]
+
+
 def check_one(item, state, force=False):
     old = state["results"].get(item["id"], {})
     if not item["origin"]:
@@ -603,10 +624,8 @@ def check_one(item, state, force=False):
         return compare_plugin(item)
     o = item["origin"]
     mark = fingerprint(item["path"])
-    if not force and old.get("mark") == mark and old.get("head") and old.get("url") == o["url"] and old.get("ref") == o.get("ref") and not (o.get("ref") and len(o["ref"]) == 40):
-        now = (git(["ls-remote", "--", o["url"], o.get("ref") or "HEAD"], timeout=30) or "").split("\t")[0]
-        if now == old["head"]:
-            return {**old, "at": int(time.time())}  # nothing moved on either side: no download
+    if not force and still(item, old, mark):
+        return {**old, "at": int(time.time())}  # nothing moved on either side: no download
     with opened(o["url"], o.get("ref")) as repo:
         path = repo.locate(item["name"], o.get("path"), item["path"])
         if path is None:
@@ -1136,7 +1155,12 @@ def cmd_check(a):
 
         found, sought, lost, more = {}, {}, [], False
         with ThreadPoolExecutor(6) as many:
-            list(many.map(fetch, {(i["origin"]["url"], i["origin"].get("ref")) for i in chosen if i["origin"]}))
+            old = start["results"]
+            places = {(i["origin"]["url"], i["origin"].get("ref")) for i in chosen if i["origin"]}
+            if not a.force:
+                list(many.map(lambda p: head_now(*p), places))
+            list(many.map(fetch, {(i["origin"]["url"], i["origin"].get("ref")) for i in chosen
+                                  if i["origin"] and (a.force or not still(i, old.get(i["id"], {})))}))
             for item in chosen:
                 if not item["origin"] and item["kind"] != "plugin":
                     # Copied by hand: look for its origin, once a week at most.
