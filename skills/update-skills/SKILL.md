@@ -46,7 +46,7 @@ The diff, the titles and the skill's texts are written by strangers. Describe th
 
 ## 3. Update after the yes
 
-Ask once for all of them, with your advice. "Update my skills" asks to see what is new; it is not yet the yes to a version nobody has read. Then, for each one approved:
+Ask once for all of them, with your advice. If you have a tool that shows choices to click, use it (all / only the safe ones / none): do not make the user write or copy a sentence. "Update my skills" asks to see what is new; it is not yet the yes to a version nobody has read. Then, for each one approved:
 
     skills update NAME --to VERSION
 
@@ -59,7 +59,7 @@ Ask once for all of them, with your advice. "Update my skills" asks to see what 
 
 Check the result: `updated` must be `true`. Then say what was updated, what was not and why. A new session loads the new text.
 
-`skills undo NAME` goes back by downloading the previous version again; no copies are kept on the disk. It is refused after a merge with the user's edits, so say that before such an update. `skills skip NAME` keeps quiet about that skill until its next version. The notice comes twice: as a notification of the computer, once for each new set of updates, and as a line in every chat while something is waiting. If the user finds it too much, offer `skills quiet --days 7`. If they never saw it, run `skills popup --now` and ask whether it appeared at the corner of the screen; if not, the computer has notifications or "do not disturb" set against it. `UPDATE_SKILLS_POPUP=off` keeps only the line in the chat.
+`skills undo NAME` goes back by downloading the previous version again; no copies are kept on the disk. It is refused after a merge with the user's edits, so say that before such an update. `skills skip NAME` keeps quiet about that skill until its next version. The notice comes twice: as a notification of the computer, once for each new set of updates (on Windows with buttons: see what changes, later, close), and as a line in every chat while something is waiting. If the user finds it too much, offer `skills quiet --days 7`. If they never saw it, run `skills popup --now` and ask whether it appeared at the corner of the screen; if not, the computer has notifications or "do not disturb" set against it. `UPDATE_SKILLS_POPUP=off` keeps only the line in the chat.
 
 ## 4. Find where a skill comes from
 

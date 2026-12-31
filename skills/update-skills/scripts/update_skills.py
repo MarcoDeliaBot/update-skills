@@ -4,7 +4,7 @@
 Python 3.9+ and git, nothing else. Nothing is changed on disk except by
 `update` and `undo`, and `update` only accepts a version already shown by `changes`.
 """
-import argparse, base64, contextlib, difflib, hashlib, json, locale, os, re, shutil, stat, subprocess, sys
+import argparse, base64, contextlib, difflib, hashlib, html, json, locale, os, re, shutil, stat, subprocess, sys
 import tempfile, time, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
@@ -1360,6 +1360,12 @@ WORDS = {
     "ko": "새 버전이 있는 스킬: {n} ({names}). 변경 사항을 보려면 입력하세요: 내 스킬 업데이트해 줘",
     "zh": "有新版本的技能：{n}（{names}）。要查看变化，请输入：更新我的技能",
 }
+# The button of the notification, and what it writes for the user (the last words of the line above).
+SEE = {"en": "See what changes", "it": "Vedi cosa cambia", "es": "Ver qué cambia", "fr": "Voir ce qui change", "de": "Änderungen ansehen", "pt": "Ver o que muda",
+       "nl": "Bekijk wijzigingen", "pl": "Zobacz zmiany", "cs": "Zobrazit změny", "ro": "Vezi ce se schimbă", "hu": "Változások megtekintése", "el": "Δείτε τι αλλάζει",
+       "sv": "Visa ändringar", "da": "Se ændringer", "nb": "Se endringer", "fi": "Näytä muutokset", "ru": "Посмотреть изменения", "uk": "Переглянути зміни",
+       "tr": "Değişiklikleri gör", "ar": "عرض التغييرات", "he": "הצגת השינויים", "hi": "बदलाव देखें", "id": "Lihat perubahan", "vi": "Xem thay đổi",
+       "th": "ดูการเปลี่ยนแปลง", "ja": "変更点を見る", "ko": "변경 사항 보기", "zh": "查看变化"}
 NAMES = {"english": "en", "italian": "it", "italiano": "it", "spanish": "es", "español": "es", "french": "fr", "français": "fr", "german": "de", "deutsch": "de",
          "portuguese": "pt", "português": "pt", "dutch": "nl", "nederlands": "nl", "polish": "pl", "polski": "pl", "czech": "cs", "romanian": "ro", "hungarian": "hu", "greek": "el",
          "swedish": "sv", "danish": "da", "norwegian": "nb", "finnish": "fi", "russian": "ru", "русский": "ru", "ukrainian": "uk", "turkish": "tr", "arabic": "ar", "hebrew": "he",
@@ -1467,8 +1473,7 @@ public static class UpdateSkillsLink {
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$safe = { [Security.SecurityElement]::Escape($args[0]) }
-$xml.LoadXml('<toast duration="long"><visual><binding template="ToastGeneric"><text>' + (& $safe $env:UPDATE_SKILLS_HEAD) + '</text><text>' + (& $safe $env:UPDATE_SKILLS_LINE) + '</text></binding></visual></toast>')
+$xml.LoadXml($env:UPDATE_SKILLS_XML)
 $by = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id)
 $by.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 Start-Sleep -Milliseconds 500
@@ -1476,6 +1481,33 @@ if ($by.Setting -ne 'Enabled') { exit 3 }
 """
 APP = "Update Skills for Claude" if CLAUDE.is_dir() else "Update Skills"
 ICONS = Path(__file__).resolve().parent.parent / "assets"
+
+
+def request():
+    """What the user would write: "update my skills", in the user's language."""
+    text = WORDS[language()].split("{names}")[1]
+    quoted = re.search("「(.+)」", text)
+    return (quoted[1] if quoted else re.split("[:：]", text)[-1]).strip()
+
+
+def where_to_ask():
+    """The link behind the button. Claude opens with the request already written; the user sends it."""
+    ask = urllib.parse.quote(request())
+    for scheme, link in (("claude", f"claude://code/new?q={ask}"), ("claude-cli", f"claude-cli://open?q={ask}")):
+        with contextlib.suppress(ImportError, OSError):
+            import winreg
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, scheme))
+            return link
+    return "https://github.com/MarcoDeliaBot/update-skills"
+
+
+def toast(head, names, link):
+    """It stays on the screen until the user chooses. "Later" and "close" are Windows' own buttons, in the language of Windows."""
+    safe = lambda t: html.escape(clean(t, 2000))
+    return (f'<toast scenario="reminder" activationType="protocol" launch="{safe(link)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text><text>{safe(names)}</text></binding></visual>'
+            '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'
+            f'<action activationType="protocol" arguments="{safe(link)}" content="{safe(SEE[language()])}"/>'
+            '<action activationType="system" arguments="snooze" hint-inputId="later" content=""/><action activationType="system" arguments="dismiss" content=""/></actions><audio silent="true"/></toast>')
 
 
 def popup_command(head, line, system=sys.platform):
@@ -1513,7 +1545,7 @@ def popup(force=False, project=None):
         if os.name == "nt":  # a copy, because the plugin's folder changes at each version
             HOME.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ICONS / "icon.ico", HOME / "icon.ico")
-    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_HEAD=head, UPDATE_SKILLS_LINE=line, UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
+    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, headline(todo)[1], where_to_ask()) if os.name == "nt" else "", UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
     with contextlib.suppress(OSError):
         os.chdir(Path.home())  # do not keep the user's project folder busy
     try:

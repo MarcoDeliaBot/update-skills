@@ -508,6 +508,22 @@ class Telling(Base):
         fake.write_text("#!/bin/sh\nexit 1\n")
         self.assertIn("not shown", self.good("popup", "--now", **env))
 
+    def test_the_buttons_in_every_language(self):
+        import importlib.util
+        import xml.dom.minidom
+        spec = importlib.util.spec_from_file_location("u", SCRIPT)
+        u = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(u)
+        self.assertEqual(set(u.SEE), set(u.WORDS))
+        for u_lang in u.WORDS:
+            u.language = lambda: u_lang
+            asked = u.request()
+            self.assertTrue(3 < len(asked) < 60 and asked in u.WORDS[u_lang], (u_lang, asked))
+            doc = xml.dom.minidom.parseString(u.toast('a "quoted" <head>', "x & y", "claude://code/new?q=a%20b&c=1"))
+            self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["claude://code/new?q=a%20b&c=1", "snooze", "dismiss"])
+        u.language = lambda: "it"
+        self.assertEqual(u.request(), "aggiorna le mie skill")
+
     def test_no_network_is_not_unknown(self):
         self.install({"SKILL.md": MD + "https://github.com/none/none\n"})
         r = json.loads(self.run_("check", "--json", HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9").stdout)["results"][0]
