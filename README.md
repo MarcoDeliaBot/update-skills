@@ -64,22 +64,24 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 
 ✅ yes · 🟡 in part · ❌ no · – their page does not say
 
-| | **Update Skills** | [agent-skills-updater](https://github.com/choonhows/agent-skills-updater) | [skill-updates](https://github.com/thiagosoeiro/skills) | [skill-check](https://github.com/louis8408/skill-check) | [skill-update](https://github.com/kjhk3082/skill-update) | [skills-manager](https://github.com/shenysun/skills-manager) | [skills-updater](https://github.com/yizhiyanhua-ai/skills-updater) | [npx skills](https://github.com/vercel-labs/skills) | [gh skill](https://cli.github.com/manual/gh_skill_update) |
+| | **Update Skills** | [agent-skills-updater](https://github.com/choonhows/agent-skills-updater) | [skill-updates](https://github.com/thiagosoeiro/skills) | [skill-check](https://github.com/louis8408/skill-check) | [skill-update](https://github.com/kjhk3082/skill-update) | [skills-manager](https://github.com/shenysun/skills-manager) | [skills-updater](https://github.com/yizhiyanhua-ai/skills-updater) | [npx<br>skills](https://github.com/vercel-labs/skills) | [gh<br>skill](https://cli.github.com/manual/gh_skill_update) |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Tells you by itself | ✅ | 🟡 | ✅ | ✅ | ❌ | – | – | ❌ | ❌ |
-| Notification of the computer | ✅ | ✅ | ❌ | ❌ | ❌ | – | – | ❌ | ❌ |
-| Buttons in the notification | ✅ Windows | – | ❌ | ❌ | ❌ | – | – | ❌ | ❌ |
-| Finds the origin of hand-copied skills | ✅ | ✅ | 🟡 | 🟡 | ❌ | 🟡 | – | ❌ | 🟡 |
-| Checks plugins too | ✅ | – | ✅ | – | ✅ | – | ✅ | – | – |
-| Shows what changes before updating | ✅ | ✅ | ❌ | ❌ | 🟡 | – | 🟡 | – | 🟡 |
-| Points out risks in the new version | ✅ | 🟡 | ❌ | – | ❌ | ✅ | – | – | – |
-| Updates the skills | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Keeps your own edits | ✅ | 🟡 | – | – | 🟡 | – | ✅ | ❌ | – |
+| Tells you | ✅ | 🟡 | ✅ | ✅ | ❌ | – | – | ❌ | ❌ |
+| Computer notification | ✅ | ✅ | ❌ | ❌ | ❌ | – | – | ❌ | ❌ |
+| With buttons | ✅² | – | ❌ | ❌ | ❌ | – | – | ❌ | ❌ |
+| Finds lost origins | ✅ | ✅ | 🟡 | 🟡 | ❌ | 🟡 | – | ❌ | 🟡 |
+| Checks plugins | ✅ | – | ✅ | – | ✅ | – | ✅ | – | – |
+| Shows changes | ✅ | ✅ | ❌ | ❌ | 🟡 | – | 🟡 | – | 🟡 |
+| Points out risks | ✅ | 🟡 | ❌ | – | ❌ | ✅ | – | – | – |
+| Updates | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Keeps your edits | ✅ | 🟡 | – | – | 🟡 | – | ✅ | ❌ | – |
 | Can go back | ✅ | 🟡 | – | – | ✅ | ✅ | – | – | – |
-| Works with | Claude Code, Codex, Cursor¹ | 6 programs | Claude Code | Claude Code, Codex | 60+ folders | 70+ programs | Claude Code | 70+ programs | 6 programs |
-| Installs new skills | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | 🟡 | ✅ | ✅ |
+| Programs covered | 3¹ | 6 | 1 | 2 | 60+ | 70+ | 1 | 70+ | 6 |
+| Installs new ones | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | 🟡 | ✅ | ✅ |
 
-¹ Cursor follows its documentation and has not been tried in the real program yet.
+¹ Claude Code, Codex and Cursor. Cursor follows its documentation and has not been tried in the real program yet. ² On Windows.
+
+"Finds lost origins": for skills copied by hand, where nobody wrote down where they come from.
 
 What 🟡 means, project by project:
 
