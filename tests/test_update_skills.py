@@ -103,6 +103,13 @@ class Checking(Base):
         self.link()
         self.assertEqual(self.one()["status"], "edited")
 
+    def test_edits_plus_a_new_version_of_another_file(self):
+        self.install({"SKILL.md": MD.replace("line two", "my line"), "ref.md": "a\n"})
+        self.publish({"ref.md": "b\n"})
+        self.link()
+        r = self.one()
+        self.assertEqual((r["status"], r["base"], r["edited"]), ("update-edited", self.v1, ["SKILL.md"]))
+
     def test_edits_plus_new_version(self):
         self.install({"SKILL.md": MD.replace("line two", "my line")})
         self.publish({"SKILL.md": MD.replace("line six", "line 6")})
@@ -521,11 +528,13 @@ class Telling(Base):
             self.assertTrue(3 < len(asked) < 60 and asked in u.WORDS[u_lang], (u_lang, asked))
             doc = xml.dom.minidom.parseString(u.toast('a "quoted" <head>', [("x & y", ["a", "b"]), ("one", ["one"])], "claude://code/new?q=a%20b&c=1"))
             self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["claude://code/new?q=a%20b&c=1", "snooze", "dismiss"])
+            doc = xml.dom.minidom.parseString(u.toast("h", [("one", ["one"])], "update-skills:see?k=1&p=2", "update-skills:update?k=1&p=2"))
+            self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["update-skills:update?k=1&p=2", "update-skills:see?k=1&p=2", "snooze"])
         u.language = lambda: "it"
         self.assertEqual(u.request(), "aggiorna le mie skill")
         for groups in ([(f"p{n}", [f"seo-{i}-{n}" for i in range(40)]) for n in range(30)], [(f"p{n}", [f"one{n}"]) for n in range(80)]):
             doc = xml.dom.minidom.parseString(u.toast("h", groups, "x"))
-            self.assertLessEqual(sum(int(e.getAttribute("hint-maxLines") or 0) for e in doc.getElementsByTagName("text")), u.LINES)
+            self.assertLessEqual(sum(int(e.getAttribute("hint-maxLines") or 1) for e in doc.getElementsByTagName("text")) - 1, u.LINES)
         self.assertEqual(u.short(["seo", "seo-a", "seo-b", "seo-c", "seo-d"]), "seo, seo-… a, b, c, d")
 
     def test_no_network_is_not_unknown(self):

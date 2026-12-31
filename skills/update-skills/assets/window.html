@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="%LANG%" dir="%DIR%">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update Skills</title>
+<link rel="icon" href="icon.png">
+<style nonce="%NONCE%">
+:root { --ground:#fff; --ink:#1c1a18; --soft:#625c56; --line:#e3dfda; --fill:#f6f4f1; --act:#c2480a; --act-ink:#fff; --act-press:#9d3906; --good:#1c7040; --bad:#b3261e; color-scheme:light }
+@media (prefers-color-scheme:dark) { :root { --ground:#1b1918; --ink:#f1eeea; --soft:#b3aca4; --line:#38342f; --fill:#26231f; --act:#ff8a4c; --act-ink:#1c1108; --act-press:#ffa574; --good:#6fcf97; --bad:#ff8f86; color-scheme:dark } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--ground); color:var(--ink); font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif }
+header { position:sticky; top:0; z-index:1; background:var(--ground); border-bottom:1px solid var(--line) }
+.in { max-width:920px; margin:0 auto; padding-inline:24px }
+header .in { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding-block:16px }
+header img { width:36px; height:36px }
+h1 { font-size:22px; line-height:1.25; margin:0; text-wrap:balance }
+.grow { flex:1 1 260px; min-width:0 }
+#now { margin:2px 0 0; color:var(--soft); font-size:15px; font-variant-numeric:tabular-nums }
+#bar { height:4px; background:var(--fill) } #bar i { display:block; height:100%; width:100%; background:var(--act); transform:scaleX(0); transform-origin:0 50%; transition:transform .3s ease-out }
+[dir=rtl] #bar i { transform-origin:100% 50% }
+button, .button { font:inherit; font-weight:600; min-height:40px; padding:7px 16px; border-radius:6px; border:1px solid var(--line); background:var(--ground); color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; white-space:nowrap }
+button:hover, .button:hover { background:var(--fill) } button.main { background:var(--act); border-color:var(--act); color:var(--act-ink) } button.main:hover { background:var(--act-press); border-color:var(--act-press) }
+button:disabled { opacity:.5; cursor:default } :focus-visible { outline:3px solid var(--act); outline-offset:2px }
+main { padding-block:8px 64px }
+section { margin-top:32px }
+.head { display:flex; align-items:center; gap:16px; padding-bottom:10px; border-bottom:2px solid var(--ink) }
+h2 { font-size:19px; margin:0; flex:1; overflow-wrap:anywhere } h2 span { color:var(--soft); font-weight:400 }
+ul { list-style:none; margin:0; padding:0 }
+section > ul > li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 24px; padding:16px 0; border-bottom:1px solid var(--line) }
+h3 { font-size:16px; margin:0; overflow-wrap:anywhere } h3 small { font-weight:400; color:var(--soft); font-size:14px; margin-inline-start:8px }
+p { margin:4px 0 0; max-width:68ch; overflow-wrap:anywhere } .soft { color:var(--soft) } .note { font-weight:600 } .bad { color:var(--bad) } .good { color:var(--good) }
+.side { grid-row:1 / span 2; grid-column:2; text-align:end; display:flex; flex-direction:column; align-items:flex-end; gap:6px } .side b { font-size:15px }
+details { margin-top:6px; color:var(--soft); font-size:15px } summary { cursor:pointer; width:max-content; max-width:100%; padding:4px 0 } details ul { padding-inline-start:18px; list-style:disc } details a { color:inherit }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--fill); padding:12px; border-radius:6px; margin:8px 0 0; font:13px/1.5 Consolas,ui-monospace,monospace; direction:ltr; text-align:left }
+.wait { background:var(--fill); color:transparent; border-radius:4px; user-select:none; width:min(100%,46ch) }
+#all[hidden], #off[hidden] { display:none } #off { background:var(--bad); color:var(--ground); font-weight:600 } #off .in { padding-block:12px }
+@media (max-width:600px) { .in { padding-inline:16px } section > ul > li { grid-template-columns:minmax(0,1fr) } .side { grid-row:auto; grid-column:1; flex-direction:row; align-items:center; text-align:start; margin-top:8px } #all { width:100% } }
+@media (prefers-reduced-motion:reduce) { #bar i { transition:none } }
+</style>
+</head>
+<body>
+<header>
+  <div id="off" role="alert" hidden><div class="in"></div></div>
+  <div class="in"><img src="icon.png" alt="" width="36" height="36"><div class="grow"><h1></h1><p id="now" role="status"></p></div><button id="all" class="main" hidden></button></div>
+  <div id="bar"><i></i></div>
+</header>
+<main class="in"></main>
+<script nonce="%NONCE%">
+const D = %DATA%, W = D.words, $ = s => document.querySelector(s)
+const say = (k, n) => W[k].replace("{n}", n)
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+const PLACES = {personal:"Claude Code", shared:"~/.agents/skills", codex:"Codex", cursor:"Cursor", plugin:"Plugin", "codex-plugin":"Codex plugin", "claude.ai":"claude.ai"}
+const easy = x => x.state == "ready" && !x.need, able = x => ["ready", "failed"].includes(x.state) && !["installer", "claude.ai"].includes(x.need)
+let last = "", rows = [], drawn = {}
+
+const post = (what, body) => fetch(what, {method:"POST", headers:{"X-Update-Skills":"1"}, body:JSON.stringify(body)}).then(tick)
+const update = list => post("update", {skills:Object.fromEntries(list.map(x => [x.id, x.to]))})
+const button = (words, fn, cls) => { const b = el("button", cls, words); b.onclick = () => { b.disabled = true; fn() }; return b }
+
+function row(x) {
+  const li = el("li"), body = el("div"), side = el("div", "side"), h = el("h3", "", x.name)
+  if (rows.some(y => y !== x && y.name == x.name && y.project == x.project)) h.append(el("small", "", PLACES[x.place] || x.place))
+  body.append(h)
+  if (x.text) body.append(el("p", "", x.text))
+  else if (x.plain && x.titles.length) body.append(el("p", "", x.titles[0]))
+  else if (x.state == "reading" || !x.plain && x.state != "failed") { const w = el("p", "wait", W.reading); w.setAttribute("aria-hidden", "true"); body.append(w) }
+  if (["ready", "failed"].includes(x.state)) {
+    if (Date.now() / 1000 - x.when < 259200) body.append(el("p", "soft", W.recent))
+    if (x.need == "installer") body.append(el("p", "note", W.installer))
+    if (x.need == "claude.ai") body.append(el("p", "note", W.account))
+    if (x.need == "edits" || x.need == "signs" && x.edited) body.append(el("p", "note", W.edits))
+    if (x.need == "signs") { body.append(el("p", "note bad", W.signs)); body.append(el("pre", "", x.signs.join("\n"))) }
+  }
+  if (x.why) { const p = el("p", "bad", x.why); p.lang = "en"; body.append(p) }
+  if (x.titles.length) {
+    const d = el("details"), u = el("ul"); d.append(el("summary", "", W.original)); d.dataset.id = x.id
+    for (const t of x.titles) { const i = el("li", "", t); i.lang = "en"; i.dir = "ltr"; u.append(i) }
+    d.append(u)
+    if (x.link) { const a = el("a", "", "GitHub"); a.href = x.link; a.target = "_blank"; a.rel = "noreferrer"; d.append(a) }
+    body.append(d)
+  }
+  if (able(x)) side.append(button(W.update, () => update([x])))
+  else if (x.state == "ready") { const a = el("a", "button", W.ask); a.href = D.ask.link; side.append(a) }
+  else side.append(el("b", x.state == "done" ? "good" : x.state == "failed" ? "bad" : "soft", W[x.state]))
+  if (x.state == "failed") side.prepend(el("b", "bad", W.failed))
+  if (x.state == "done" && x.undo) side.append(button(W.undo, () => post("undo", {skill:x.id})))
+  li.append(body, side); return li
+}
+
+function draw(view) {
+  rows = view.rows
+  const groups = new Map; for (const x of rows) groups.set(x.project, [...groups.get(x.project) || [], x])
+  const main = $("main")
+  for (const [name, list] of groups) {
+    const key = JSON.stringify(list); if (drawn[name] == key) continue; drawn[name] = key
+    let s = [...main.children].find(e => e.dataset.name == name); if (!s) { s = el("section"); s.dataset.name = name; main.append(s) }
+    const open = new Set([...s.querySelectorAll("details[open]")].map(d => d.dataset.id)), at = document.activeElement
+    const place = s.contains(at) ? [...s.querySelectorAll("button,a,summary")].indexOf(at) : -1
+    const head = el("div", "head"), h = el("h2", "", name + " "), ul = el("ul"); h.append(el("span", "", list.length)); head.append(h)
+    const go = list.filter(easy); if (go.length > 1 && groups.size > 1) head.append(button(say("all", go.length), () => update(go)))
+    for (const x of list) ul.append(row(x))
+    s.replaceChildren(head, ul)
+    for (const d of s.querySelectorAll("details")) d.open = open.has(d.dataset.id)
+    if (place >= 0) [...s.querySelectorAll("button,a,summary")][place]?.focus({preventScroll:true})
+  }
+  const count = (...s) => rows.filter(x => s.includes(x.state)).length, go = rows.filter(easy)
+  const reading = count("reading"), moving = count("queued", "updating"), done = count("done"), failed = count("failed"), left = rows.length - done
+  $("h1").textContent = left ? say("title", new Set(rows.filter(x => x.state != "done").map(x => x.project + "/" + x.name)).size) : W.nothing
+  const decide = rows.filter(x => x.state == "ready" && x.need).length
+  $("#now").textContent = [reading && `${W.reading}: ${rows.length - reading} / ${rows.length}`, moving && `${W.updating}: ${moving}`, done && `${W.done}: ${done}`, failed && `${W.failed}: ${failed}`,
+    !reading && !moving && decide && say("decide", decide)].filter(Boolean).join(". ") + (done && !moving && !reading ? ". " + W.new_chats : "")
+  $("#bar i").style.transform = `scaleX(${rows.length ? (moving || done ? done + failed : rows.length - reading) / rows.length : 1})`
+  const all = $("#all"); all.hidden = !go.length; all.disabled = !!reading && !go.length; all.textContent = say("all", go.length); all.onclick = () => { all.disabled = true; update(rows.filter(easy)).then(() => all.disabled = false) }
+}
+
+let timer
+async function tick() {
+  clearTimeout(timer); let wait = 5000
+  try {
+    const r = await fetch("state"); if (!r.ok) throw 0
+    const text = await r.text(); $("#off").hidden = true
+    if (text != last) { last = text; draw(JSON.parse(text)) }
+    if (JSON.parse(text).busy) wait = 800
+  } catch { $("#off .in").textContent = W.closed; $("#off").hidden = false }
+  timer = setTimeout(tick, wait)
+}
+tick()
+</script>
+</body>
+</html>
