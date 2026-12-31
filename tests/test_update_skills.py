@@ -418,12 +418,12 @@ class Telling(Base):
         self.one()
         out, fake = self.home / "popup.txt", self.home / "bin" / "notify-send"
         fake.parent.mkdir()
-        fake.write_text(f'#!/bin/sh\nfor a; do last="$a"; done\necho "$last" >> "{out}"\n')
+        fake.write_text(f'#!/bin/sh\nfor a; do before="$last"; last="$a"; done\necho "$before / $last" >> "{out}"\n')
         fake.chmod(0o755)
         env = {"DISPLAY": ":0", "PATH": f"{fake.parent}:{os.environ['PATH']}", "CLAUDE_CODE_REMOTE": "", "UPDATE_SKILLS_POPUP": ""}
         for _ in range(2):
             self.good("popup", **env)
-        self.assertEqual(out.read_text().count("1 (demo)"), 1)
+        self.assertEqual(out.read_text(), "Skills with a new version: 1 / demo. To see what changes, write: update my skills\n")
         self.publish({"ref.md": "c\n"})
         self.one()
         self.good("popup", **{**env, "UPDATE_SKILLS_POPUP": "off"})

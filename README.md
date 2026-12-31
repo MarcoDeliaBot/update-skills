@@ -47,6 +47,8 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 - The signs it reports (new programs, network use, hidden text, access to keys...) are reasons to look, not a verdict. No signs does not mean safe.
 - Skills in your claude.ai account cannot be replaced from a computer: it prepares the file, you upload it.
 - `gh skill`, git clones and plugins are updated by their own program, which installs the latest version.
+- On Windows the notification needs an entry in the Start menu, "Update Skills for Claude". It stays there if you remove the plugin: delete it by hand. `UPDATE_SKILLS_POPUP=off` turns the notification off.
+- This is an independent project, not made by Anthropic.
 
 ## What leaves your computer
 

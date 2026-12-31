@@ -1369,30 +1369,61 @@ def was_written(transcript, count, first):
     return False
 
 
-# Sent under PowerShell's name. With a name of our own Windows 11 says yes and then files it away without showing it (seen on a real screen).
-WINDOWS_POPUP = """
+# Windows 11 shows a pop-up only for a program it finds in the Start menu; for any other name it says yes and files it away unseen (checked on a
+# real screen). So this adds one entry there, for this user only, that opens the project page. If that fails, PowerShell's own name is used.
+WINDOWS_POPUP = r"""
 $ErrorActionPreference = 'Stop'
-$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'
+$id = 'MarcoDeliaBot.UpdateSkills'
+$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Update Skills for Claude.lnk'
+try {
+  if (-not (Test-Path $link)) {
+    Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+[ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink {}
+[ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+interface IStore { void GetCount(out uint c); void GetAt(uint i, out Key k); void GetValue(ref Key k, out Val v); void SetValue(ref Key k, ref Val v); void Commit(); }
+[StructLayout(LayoutKind.Sequential, Pack = 4)] struct Key { public Guid set; public uint id; }
+[StructLayout(LayoutKind.Sequential)] struct Val { public ushort type, a, b, c; public IntPtr text, more; }
+public static class UpdateSkillsLink {
+  public static void Name(string file, string id) {
+    var link = new ShellLink(); var disk = (IPersistFile)link; disk.Load(file, 2); var store = (IStore)link;
+    var key = new Key { set = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), id = 5 };
+    var val = new Val { type = 31, text = Marshal.StringToCoTaskMemUni(id) };
+    store.SetValue(ref key, ref val); store.Commit(); disk.Save(file, true); Marshal.FreeCoTaskMem(val.text);
+  }
+}
+"@
+    $new = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    $new.TargetPath = Join-Path $env:SystemRoot 'explorer.exe'
+    $new.Arguments = 'https://github.com/MarcoDeliaBot/update-skills'
+    $new.IconLocation = "$env:UPDATE_SKILLS_ICON,0"
+    $new.Save()
+    [UpdateSkillsLink]::Name($link, $id)
+  }
+  for ($i = 0; -not (Get-StartApps | Where-Object AppID -eq $id); $i++) { if ($i -ge 10) { throw 'not in the Start menu' }; Start-Sleep 1 }
+} catch { $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe' }
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml('<toast duration="long"><visual><binding template="ToastGeneric"><text>Update Skills</text><text>' + [Security.SecurityElement]::Escape($env:UPDATE_SKILLS_LINE) + '</text></binding></visual></toast>')
+$safe = { [Security.SecurityElement]::Escape($args[0]) }
+$xml.LoadXml('<toast duration="long"><visual><binding template="ToastGeneric"><text>' + (& $safe $env:UPDATE_SKILLS_HEAD) + '</text><text>' + (& $safe $env:UPDATE_SKILLS_LINE) + '</text></binding></visual></toast>')
 $by = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id)
 $by.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 Start-Sleep -Milliseconds 500
 if ($by.Setting -ne 'Enabled') { exit 3 }
 """
+ICONS = Path(__file__).resolve().parent.parent / "assets"
 
 
-def popup_command(line, system=sys.platform):
+def popup_command(head, line, system=sys.platform):
     """The computer's own notification. The text is never part of a script: on Windows it travels in the environment."""
     if system == "win32":
         exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
         return [exe, "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(WINDOWS_POPUP.encode("utf-16-le")).decode()]
     if system == "darwin":
-        return ["osascript", "-e", "on run a", "-e", 'display notification (item 1 of a) with title "Update Skills"', "-e", "end run", line]
+        return ["osascript", "-e", "on run a", "-e", 'display notification (item 2 of a) with title "Update Skills for Claude" subtitle (item 1 of a)', "-e", "end run", head, line]
     if system.startswith("linux") and shutil.which("notify-send") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-        return ["notify-send", "--app-name=Update Skills", "--", "Update Skills", line]
+        return ["notify-send", "--app-name=Update Skills for Claude", f"--icon={ICONS / 'icon.png'}", "--", head, line]
     return None
 
 
@@ -1410,10 +1441,16 @@ def popup(force=False, project=None):
     marks = {f"{n}@{latest}" for n, latest in todo}
     if not force and marks <= seen and time.time() - last.get("at", 0) < 7 * 86400:
         return False
-    os.environ["UPDATE_SKILLS_LINE"] = headline(todo)[1]
-    cmd = popup_command(os.environ["UPDATE_SKILLS_LINE"])
+    before, after = WORDS[language()].split("{names}")
+    head, line = before.format(n=len(todo)).rstrip(" (（"), headline(todo)[0] + after.lstrip(")）")
+    cmd = popup_command(head, line)
     if not cmd:
         return False
+    with contextlib.suppress(OSError):
+        if os.name == "nt":  # a copy, because the plugin's folder changes at each version
+            HOME.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ICONS / "icon.ico", HOME / "icon.ico")
+    os.environ.update(UPDATE_SKILLS_HEAD=head, UPDATE_SKILLS_LINE=line, UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
     with contextlib.suppress(OSError):
         os.chdir(Path.home())  # do not keep the user's project folder busy
     try:
