@@ -2,23 +2,21 @@
 
 **One skill that looks after all the others.**
 
-![Your skills get old. Nobody tells you. Update Skills does. A ruler where every mark is a version you missed: 85 of them between the copy on your computer and the author’s version today.](docs/images/update-skills.png)
+![Your skills get old. Nobody tells you. Update Skills does. A ruler with a mark for each version: your copy at one end, today at the other, 85 versions later.](docs/images/update-skills.png)
 
 You install a skill. Its author improves it. Nobody tells you. Update Skills does:
 
-> Skills with a new version: 2 (docx, skill-creator). To see what changes, write: update my skills
+> Skills with a new version: 2 (brag, cold-email). To see what changes, write: update my skills
 
 The first time, the notice arrives with your second message, because the check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
 
 ## How it works
 
-![It compares your files with every version the author published. It tells you in one line, in your language. You decide: it installs the version you saw, only after your yes.](docs/images/how-it-works.png)
+![It compares your files with every published version. It tells you in one line, in your language. You decide: nothing is installed without your yes.](docs/images/how-it-works.png)
 
-What it looks like in a chat:
+An example of the chat. Claude’s words change from time to time.
 
-![Notice: skills with a new version, 2. You write: update my skills. Claude explains what changes and asks. You say yes. Done, and you can undo.](docs/images/in-practice.png)
-
-<p align="center"><sub>An example. Claude’s words change from time to time.</sub></p>
+![Notice: skills with a new version, 2: brag and cold-email. You write: update my skills. Claude says what changes and asks. You say yes. Done, and you can undo.](docs/images/in-practice.png)
 
 ## Install
 
@@ -37,7 +35,7 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 - **It undoes without copies on your disk.** The previous version is downloaded again.
 - **No news, no tokens.** A small program looks once a day in the background. Claude hears about it only when there is something new, in one line.
 
-![Your copy plus the new version: after the update your own line is still there, next to the author’s new one.](docs/images/your-changes-stay.png)
+![Your own changes stay. In the updated skill, the line you wrote is kept and the author’s new line is added.](docs/images/your-changes-stay.png)
 
 ## What it cannot do
 
