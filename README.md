@@ -2,6 +2,8 @@
 
 **One skill that looks after all the others.**
 
+[![Buy me a coffee](https://img.shields.io/badge/%E2%98%95-Buy%20me%20a%20coffee-orange)](https://github.com/sponsors/MarcoDeliaBot?frequency=one-time)
+
 ![Your skills get old. Nobody tells you. Update Skills does. A ruler with a mark for each version: your copy at one end, today at the other, 85 versions later.](docs/images/update-skills.png)
 
 You install a skill. Its author improves it. Nobody tells you. Update Skills does:
@@ -58,5 +60,7 @@ One line in your `SKILL.md` lets every copy of Update Skills find your updates, 
 ## Tests
 
     python -m unittest discover -s tests
+
+If this saved you time, you can [buy me a coffee ☕](https://github.com/sponsors/MarcoDeliaBot?frequency=one-time).
 
 MIT License
