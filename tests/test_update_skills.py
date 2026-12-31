@@ -16,7 +16,7 @@ class Base(unittest.TestCase):
             d.mkdir()
         self.skills = self.home / ".claude" / "skills"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "MOTHER", "LC_", "LANG", "XDG"))}
-        self.env.update(HOME=str(self.home), USERPROFILE=str(self.home), UPDATE_SKILLS_ALLOW_FILE="1", UPDATE_SKILLS_NO_BACKGROUND="1",
+        self.env.update(HOME=str(self.home), USERPROFILE=str(self.home), UPDATE_SKILLS_ALLOW_FILE="1", UPDATE_SKILLS_NO_BACKGROUND="1", UPDATE_SKILLS_POPUP="off",
                         SKILLS_API_URL="http://127.0.0.1:9", GIT_CONFIG_GLOBAL=os.devnull)
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.email", "t@t")
@@ -420,13 +420,13 @@ class Telling(Base):
         fake.parent.mkdir()
         fake.write_text(f'#!/bin/sh\nfor a; do last="$a"; done\necho "$last" >> "{out}"\n')
         fake.chmod(0o755)
-        env = {"DISPLAY": ":0", "PATH": f"{fake.parent}:{os.environ['PATH']}", "CLAUDE_CODE_REMOTE": ""}
+        env = {"DISPLAY": ":0", "PATH": f"{fake.parent}:{os.environ['PATH']}", "CLAUDE_CODE_REMOTE": "", "UPDATE_SKILLS_POPUP": ""}
         for _ in range(2):
             self.good("popup", **env)
         self.assertEqual(out.read_text().count("1 (demo)"), 1)
         self.publish({"ref.md": "c\n"})
         self.one()
-        self.good("popup", UPDATE_SKILLS_POPUP="off", **env)
+        self.good("popup", **{**env, "UPDATE_SKILLS_POPUP": "off"})
         self.assertEqual(out.read_text().count("demo"), 1)
         self.good("popup", **env)
         self.assertEqual(out.read_text().count("demo"), 2)

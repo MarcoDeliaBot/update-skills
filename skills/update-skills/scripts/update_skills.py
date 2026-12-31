@@ -1398,9 +1398,11 @@ def popup_command(line, system=sys.platform):
 
 def popup(force=False, project=None):
     """One pop-up for each new set of updates, and again after a week if it is still waiting. True if the computer took it."""
+    if not force and (os.environ.get("CLAUDE_CODE_REMOTE") or os.environ.get("UPDATE_SKILLS_POPUP") == "off"):
+        return False
     state = load_state()
     todo = waiting(state, project)
-    if not todo or not force and (os.environ.get("CLAUDE_CODE_REMOTE") or os.environ.get("UPDATE_SKILLS_POPUP") == "off" or time.time() < state.get("quiet_until", 0)):
+    if not todo or not force and time.time() < state.get("quiet_until", 0):
         return False
     file = HOME / "popup.json"
     last = read_json(file, {})
@@ -1412,6 +1414,8 @@ def popup(force=False, project=None):
     cmd = popup_command(os.environ["UPDATE_SKILLS_LINE"])
     if not cmd:
         return False
+    with contextlib.suppress(OSError):
+        os.chdir(Path.home())  # do not keep the user's project folder busy
     try:
         done = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=30, **({"creationflags": 0x08000000} if os.name == "nt" else {}))
     except (OSError, subprocess.TimeoutExpired):
