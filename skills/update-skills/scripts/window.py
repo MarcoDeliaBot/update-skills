@@ -151,15 +151,16 @@ class Work:
             elsewhere = item["kind"] != "plugin" and any(s["sign"] == "needs-files-elsewhere" for s in out["signs"])
             need = "claude.ai" if item["kind"] == "claude.ai" else "installer" if elsewhere else "signs" if signs else "edits" if out["your_edits"] else ""
             files = len(out["added"]) + len(out["removed"]) + len(out["changed"])
-            self.set(k, state="ready", need=need, signs=signs, know=list(dict.fromkeys(s["sign"] for s in high)), titles=[t[11:] for t in out["versions"]][:8], files=files, to=out["to"],
+            self.set(k, need=need, signs=signs, know=list(dict.fromkeys(s["sign"] for s in high)), titles=[t[11:] for t in out["versions"]][:8], files=files, to=out["to"],
                      link=compare_page(r), new=[f"{s['sign']}: {s['where']}" for s in out["signs"] if s["level"] != "high"][:12])
             asked.append((k, out, diff))
         with self.lock:  # one that needs the project's installer means that all of its family do
             family = [self.rows[k] for k in ids if not k.startswith(("plugin:", "codex-plugin:", "claude.ai:"))]
             if any(x["need"] == "installer" for x in family):
                 for x in family:
-                    if x["state"] == "ready":
-                        x["need"] = "installer"
+                    x["need"] = "installer"
+            for k, _, _ in asked:  # all together: before the last one is read, nobody knows whether the family needs its installer
+                self.rows[k]["state"] = "ready"
         for n in range(0, len(asked), 7):
             self.start(self.writers, self.explain, asked[n:n + 7])
         if self.auto:

@@ -76,6 +76,25 @@ class Window(Base):
                 self.assertEqual(self.row("ready", "done", "failed")["state"] if need == "installer" else self.row("done", "failed")["state"], "ready" if need == "installer" else "done")
                 self.assertEqual("mine" in (d / "SKILL.md").read_text(), need == "edits")
 
+    def test_a_family_is_offered_only_when_all_of_it_was_read(self):
+        two = self.root / "home" / ".claude" / "skills"
+        self.install()
+        self.publish({"SKILL.md": MD.replace("demo", "zeta")}, base="skills/zeta")
+        self.install({"SKILL.md": MD.replace("demo", "zeta")}, "zeta")
+        self.publish({"ref.md": "b\n"})
+        self.publish({"SKILL.md": MD.replace("demo", "zeta") + "see ../other/x.md\n"}, base="skills/zeta")
+        self.link()
+        self.good("link", "zeta", f"file://{self.repo}")
+        self.begin("--update")
+        for _ in range(300):
+            rows = json.loads(self.get())["rows"]
+            for x in rows:
+                self.assertIn((x["state"], x["need"]) if x["state"] == "ready" else x["state"], [("ready", "installer"), "reading"])
+            if all(x["state"] == "ready" for x in rows):
+                break
+            time.sleep(.02)
+        self.assertEqual((len(rows), (two / "demo" / "ref.md").read_text()), (2, "a\n"))
+
     def test_the_update_button_updates(self):
         d = self.install()
         self.publish({"ref.md": "b\n"})
