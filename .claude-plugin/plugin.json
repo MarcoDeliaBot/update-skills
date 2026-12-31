@@ -1,7 +1,7 @@
 {
   "name": "update-skills",
   "description": "Tells you when an installed skill has a newer version, shows what changes, and updates it only after your yes.",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "author": { "name": "Marco D'Elia" },
   "license": "MIT"
 }

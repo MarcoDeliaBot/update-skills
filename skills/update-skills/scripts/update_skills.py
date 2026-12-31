@@ -1332,8 +1332,11 @@ def waiting(state, project=None):
         if i["kind"] == "plugin":
             if i.get("auto_update") or i.get("version") == r.get("new_version") and r.get("new_version") or i.get("commit") == r["latest"]:
                 continue
-        elif r.get("mark") != fingerprint(i["path"]):
-            continue
+        else:
+            # Changed after the check, perhaps just updated by its own program. Dates are enough here and much faster than reading every file.
+            with contextlib.suppress(OSError):
+                if (Path(i["path"]) / "SKILL.md").stat().st_mtime > r.get("at", 0) + 1:
+                    continue
         out.append((i["name"], r["latest"]))
     return out
 
@@ -1345,7 +1348,7 @@ def cmd_notify(a):
     event = {}
     with contextlib.suppress(ValueError, OSError):
         if not sys.stdin.isatty():
-            event = json.loads(sys.stdin.read() or "{}")
+            event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
     event = event if isinstance(event, dict) else {}
     project, name = event.get("cwd"), event.get("hook_event_name") or "SessionStart"
     if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk") and not os.environ.get("UPDATE_SKILLS_ALWAYS"):
