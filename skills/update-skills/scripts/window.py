@@ -26,7 +26,6 @@ HIDDEN = {"creationflags": 0x08000000} if os.name == "nt" else {}
 
 def link(what, project=None):
     """Copy this program where the next version of the plugin does not delete it, and tell Windows to open `update-skills:` links with it."""
-    import winreg
     home = u.HOME / "app"
     if APP != home:
         for part in ("scripts", "assets"):
@@ -34,12 +33,39 @@ def link(what, project=None):
     u.write_json(home / "env.json", {"UPDATE_SKILLS_HOME": str(u.HOME), **{k: os.environ[k] for k in KEEP if os.environ.get(k)}})
     python = Path(sys.executable).with_name("pythonw.exe")
     python = python if python.is_file() else Path(sys.executable)
+    me, note = home / "scripts" / "window.py", home / "registered"
+    command = f'"{python}" "{me}" "%1"'
+    if not in_a_package():
+        register(command)
+    elif not note.is_file() or note.read_text(encoding="utf-8") != command:
+        # The Claude app comes from the Microsoft Store: what it writes in the registry stays inside it, and Windows would say that no program opens
+        # these links (seen on a real screen). So Windows itself is asked to start the step that writes.
+        note.unlink(missing_ok=True)
+        ask = "Invoke-CimMethod Win32_Process Create -Arguments @{CommandLine=$env:UPDATE_SKILLS_START} | Out-Null"
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ask], env={**os.environ, "UPDATE_SKILLS_START": f'"{python}" "{me}" --register'},
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=30, **HIDDEN)
+        for _ in range(50):
+            if note.is_file():
+                break
+            time.sleep(.2)
+        else:
+            raise u.Stop("Windows did not take the link")
+    return f"update-skills:{what}?k={secret()}" + (f"&p={urllib.parse.quote(str(project), safe='')}" if project else "")
+
+
+def register(command):
+    import winreg
     root = r"Software\Classes\update-skills"
-    for key, name, value in ((root, "", "URL:Update Skills"), (root, "URL Protocol", ""),
-                             (root + r"\shell\open\command", "", f'"{python}" "{home / "scripts" / "window.py"}" "%1"')):
+    for key, name, value in ((root, "", "URL:Update Skills"), (root, "URL Protocol", ""), (root + r"\shell\open\command", "", command)):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
-    return f"update-skills:{what}?k={secret()}" + (f"&p={urllib.parse.quote(str(project), safe='')}" if project else "")
+    (u.HOME / "app" / "registered").write_text(command, encoding="utf-8")
+
+
+def in_a_package():
+    import ctypes
+    size = ctypes.c_uint32(0)
+    return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(size), None) != 15700  # "this process has no package"
 
 
 def secret():
@@ -384,6 +410,9 @@ def main(update=False, project=None, quiet=False):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--register"]:
+        register(f'"{sys.executable}" "{Path(__file__).resolve()}" "%1"')
+        sys.exit(0)
     asked = clicked(sys.argv[1]) if len(sys.argv) == 2 else None
     if asked is None:
         sys.exit(2)
