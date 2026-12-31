@@ -34,7 +34,7 @@ An example of the chat. Claude’s words change from time to time.
     codex plugin marketplace add MarcoDeliaBot/update-skills
     codex plugin add update-skills@update-skills
 
-Then open Codex, write `/hooks` and approve the two hooks. Until you do, Codex does not run them and there is no notice.
+The next time you open Codex it asks about two hooks: choose to trust them, or there is no notice. Tried with Codex 0.160.1.
 
 **Cursor**
 

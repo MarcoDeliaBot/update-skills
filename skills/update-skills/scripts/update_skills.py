@@ -638,6 +638,8 @@ def plugin_target(item):
 
 
 def compare_plugin(item):
+    if item["by"] == "codex" and not item.get("commit") and (Path(item["path"]) / ".git").exists():
+        item = {**item, "commit": (git(["rev-parse", "HEAD"], item["path"], ok=True) or "").strip() or None}
     repo, path, entry = plugin_target(item)
     try:
         t = repo.tree(repo.head, path)
