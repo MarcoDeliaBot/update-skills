@@ -21,7 +21,7 @@ Run `skills check`. It compares file contents with the published history, so ver
 |---|---|
 | `current` | Up to date |
 | `update` | A newer version exists |
-| `update-edited` | A newer version exists, and the user changed this skill |
+| `update-edited` | A newer version exists, and this copy differs from every version found. Perhaps the user changed it, perhaps it is older than the history that was read, or its installer filled it in: do not say that the user changed it, ask or look |
 | `edited` | Nothing new, only the user's own changes |
 | `unknown` | Its origin was not found by itself: section 4 |
 | `gone` | Its author removed it. It still works here |

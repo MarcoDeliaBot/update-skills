@@ -826,6 +826,11 @@ def review(item, r):
         old = repo.tree(r["base"], r["path"]) if r["base"] else {}
         new = repo.tree(r["latest"], r["path"])
         signs = risks(repo, r["path"], old, new)
+        for f in r["edited"]:  # a form that the project's installer fills in: not an edit of the user, and the bare new version would be left unfilled
+            mine = Path(item["path"], *f.split("/"))
+            blank = re.compile(rb"\{\{\s*[A-Z][A-Z0-9_]+\s*\}\}")
+            if f in new and mine.is_file() and blank.search(repo.blob(new[f][0])) and not blank.search(mine.read_bytes()):
+                signs.append({"level": "look", "sign": "needs-files-elsewhere", "where": f, "text": "filled in by the project's installer"})
         diff = git(["diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", r["base"], r["latest"], "--",
                     r["path"]], repo.dir) if r["base"] else ""
     when = r.get("time", 0)

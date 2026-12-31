@@ -22,13 +22,12 @@ h1 { font-size:22px; line-height:1.25; margin:0; text-wrap:balance }
 button, .button { font:inherit; font-weight:600; min-height:40px; padding:7px 16px; border-radius:6px; border:1px solid var(--line); background:var(--ground); color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; white-space:nowrap }
 button:hover, .button:hover { background:var(--fill) } button.main { background:var(--act); border-color:var(--act); color:var(--act-ink) } button.main:hover { background:var(--act-press); border-color:var(--act-press) }
 button:disabled { opacity:.5; cursor:default } :focus-visible { outline:3px solid var(--act); outline-offset:2px }
-section > p { margin-top:12px }
 main { padding-block:8px 64px; display:flex; flex-direction:column }
 section { margin-top:32px }
 .head { display:flex; align-items:center; gap:16px; padding-bottom:10px; border-bottom:2px solid var(--ink) }
 h2 { font-size:19px; margin:0; flex:1; overflow-wrap:anywhere } h2 span { color:var(--soft); font-weight:400 }
 ul { list-style:none; margin:0; padding:0 }
-section > ul > li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 24px; padding:16px 0; border-bottom:1px solid var(--line) }
+.rows > li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 24px; padding:16px 0; border-bottom:1px solid var(--line) }
 h3 { font-size:16px; margin:0; overflow-wrap:anywhere } h3 small { font-weight:400; color:var(--soft); font-size:14px; margin-inline-start:8px }
 p { margin:4px 0 0; max-width:68ch; overflow-wrap:anywhere } .soft { color:var(--soft) } .note { font-weight:600 } .good { color:var(--good) }
 .side { grid-row:1 / span 2; grid-column:2; text-align:end; display:flex; flex-direction:column; align-items:flex-end; gap:6px } .side b { font-size:15px }
@@ -38,7 +37,8 @@ details { margin-top:6px; color:var(--soft); font-size:15px } summary { cursor:p
 pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--fill); padding:12px; border-radius:6px; margin:8px 0 0; font:13px/1.5 Consolas,ui-monospace,monospace; direction:ltr; text-align:left }
 .wait { background:var(--fill); color:transparent; border-radius:4px; user-select:none; width:min(100%,46ch) }
 #all[hidden], #off[hidden] { display:none } #off { background:var(--fill); font-weight:600 } #off .in { padding-block:12px }
-@media (max-width:600px) { .in { padding-inline:16px } section > ul > li { grid-template-columns:minmax(0,1fr) } .side { grid-row:auto; grid-column:1; flex-direction:row; align-items:center; text-align:start; margin-top:8px } #all { width:100% } }
+.fold { margin:0; color:inherit; font-size:16px; border-bottom:1px solid var(--line) } .fold > summary { width:auto; padding:14px 0 } .fold > summary h2 { display:inline; font-size:17px } .fold > p { margin:0 0 12px } .fold > .button { margin-bottom:12px } .fold .rows { padding-inline-start:0; list-style:none; border-top:1px solid var(--line) } .fold .rows > li:last-child { border-bottom:0 }
+@media (max-width:600px) { .in { padding-inline:16px } .rows > li { grid-template-columns:minmax(0,1fr) } .side { grid-row:auto; grid-column:1; flex-direction:row; align-items:center; text-align:start; margin-top:8px } #all { width:100% } }
 @media (prefers-reduced-motion:reduce) { #bar i { transition:none } }
 </style>
 </head>
@@ -54,25 +54,38 @@ const D = %DATA%, W = D.words, $ = s => document.querySelector(s)
 const say = (k, n) => W[k].replace("{n}", n)
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const PLACES = {personal:"Claude Code", shared:"~/.agents/skills", codex:"Codex", cursor:"Cursor", plugin:"Plugin", "codex-plugin":"Codex plugin", "claude.ai":"claude.ai"}
-const easy = x => x.state == "ready" && !x.need, able = x => ["ready", "failed"].includes(x.state) && !["installer", "claude.ai"].includes(x.need)
+const away = x => ["installer", "claude.ai"].includes(x.need), over = x => ["done", "undone"].includes(x.state)
+const easy = x => x.state == "ready" && !x.need, able = x => ["ready", "failed"].includes(x.state) && !away(x)
 let last = "", rows = [], drawn = {}
 
 const post = (what, body) => fetch(what, {method:"POST", headers:{"X-Update-Skills":"1"}, body:JSON.stringify(body)}).then(tick)
-const update = list => post("update", {skills:Object.fromEntries(list.map(x => [x.id, x.to]))})
+const update = list => post("update", {skills:Object.fromEntries(list.flatMap(x => x.ids.map(id => [id, x.to])))})
 const button = (words, fn, cls) => { const b = el("button", cls, words); b.onclick = () => { b.disabled = true; fn() }; return b }
 
 const ask = project => { const a = el("a", "button", W.ask); a.href = D.ask[project]; return a }
 
-function row(x, together) {
+// The same skill for two programs is one line. A plugin is another thing: it keeps its own.
+function together(list) {
+  const out = new Map, first = ["updating", "queued", "reading", "failed"]
+  for (const x of list) {
+    const k = x.place.includes("plugin") ? x.id : [x.project, x.name, x.to, x.need].join("\n"), y = out.get(k)
+    if (!y) { out.set(k, {...x, ids:[x.id], places:[x.place]}); continue }
+    y.ids.push(x.id); y.places.push(x.place); y.undo = y.undo && x.undo; y.why = y.why || x.why
+    y.state = first.find(s => s == x.state || s == y.state) || y.state
+  }
+  return [...out.values()]
+}
+
+function row(x) {
   const li = el("li"), body = el("div"), side = el("div", "side"), h = el("h3", "", x.name)
-  if (rows.some(y => y !== x && y.name == x.name && y.project == x.project)) h.append(el("small", "", PLACES[x.place] || x.place))
+  if (x.places.length > 1 || rows.some(y => y !== x && y.name == x.name && y.project == x.project)) h.append(el("small", "", x.places.map(p => PLACES[p] || p).join(", ")))
   body.append(h)
   const list = (items, cls, en) => { const u = el("ul", cls); for (const t of items) { const i = el("li", "", t); if (en) { i.lang = "en"; i.dir = "ltr" } u.append(i) } return u }
   if (x.points.length) body.append(list(x.points, "points"))
   else if (x.plain && x.titles.length) body.append(list(x.titles.slice(0, 5), "points", true))
   else if (x.state != "failed") { const w = el("p", "wait", W.reading); w.setAttribute("aria-hidden", "true"); body.append(w) }
   if (["ready", "failed"].includes(x.state)) {
-    const know = [...(x.know || []).map(k => W[k]), x.edited && W.edits, x.need == "installer" && !together && W.installer, x.need == "claude.ai" && W.account, Date.now() / 1000 - x.when < 259200 && W.recent].filter(Boolean)
+    const know = [x.twin && W.twin, ...(x.know || []).map(k => W[k]), x.edited && !away(x) && W.edits, Date.now() / 1000 - x.when < 259200 && W.recent].filter(Boolean)
     if (know.length) { const k = el("div", "know"); k.append(el("h4", "", W.know), list(know, "points")); body.append(k) }
   }
   if (x.titles.length || x.why) {
@@ -84,40 +97,56 @@ function row(x, together) {
     body.append(d)
   }
   if (able(x)) side.append(button(W.update, () => update([x])))
-  else if (x.state == "ready") { if (!together) side.append(ask(x.project)) }
-  else side.append(el("b", x.state == "done" ? "good" : "soft", W[x.state]))
+  else if (x.state != "ready") side.append(el("b", x.state == "done" ? "good" : "soft", W[x.state]))
   if (x.state == "failed") side.prepend(el("b", "soft", W.failed))
-  if (x.state == "done" && x.undo) side.append(button(W.undo, () => post("undo", {skill:x.id})))
+  if (x.state == "done" && x.undo) side.append(button(W.undo, () => Promise.all(x.ids.map(id => post("undo", {skill:id})))))
   li.append(body, side); return li
 }
 
+const byProject = list => { const g = new Map; for (const x of list) g.set(x.project, [...g.get(x.project) || [], x]); return g }
+const lines = list => { const u = el("ul", "rows"); for (const x of list) u.append(row(x)); return u }
+const heading = (words, n) => { const h = el("h2", "", words); if (n != null) h.append(" ", el("span", "", n)); return h }
+function fold(id, title, list, extra) {
+  const d = el("details", "fold"), s = el("summary"); d.dataset.id = id; s.append(title); d.append(s, ...extra || [], lines(list)); return d
+}
+
 function draw(view) {
-  rows = view.rows
-  const groups = new Map; for (const x of rows) groups.set(x.project, [...groups.get(x.project) || [], x])
+  rows = together(view.rows)
+  const blocks = [], here = rows.filter(x => !over(x) && !(x.state == "ready" && away(x))), groups = byProject(here)
+  for (const [name, list] of groups) blocks.push(["p:" + name, list, () => {
+    const head = el("div", "head"), go = list.filter(easy); head.append(heading(name, list.length))
+    if (go.length > 1 && groups.size > 1) head.append(button(say("all", go.length), () => update(go)))
+    return [head, lines(list)]
+  }])
+  const far = rows.filter(x => x.state == "ready" && away(x))
+  if (far.length) blocks.push(["far", far, () => {
+    const head = el("div", "head"); head.append(heading(say("elsewhere", far.length)))
+    return [head, ...[...byProject(far)].map(([name, list]) => fold("far:" + name, heading(name, list.length), list, [el("p", "", W[list[0].need == "claude.ai" ? "account" : "installer"]), ask(name)]))]
+  }])
+  const past = rows.filter(over)
+  if (past.length) blocks.push(["over", past, () => [fold("over", heading(W.done, past.length), past)]])
+
   const main = $("main")
-  for (const [name, list] of groups) {
-    const key = JSON.stringify(list); if (drawn[name] == key) continue; drawn[name] = key
-    let s = [...main.children].find(e => e.dataset.name == name); if (!s) { s = el("section"); s.dataset.name = name; main.append(s) }
+  for (const e of [...main.children]) if (!blocks.some(b => b[0] == e.dataset.name)) { delete drawn[e.dataset.name]; e.remove() }
+  blocks.forEach(([id, list, build], n) => {
+    let s = [...main.children].find(e => e.dataset.name == id)
+    if (!s) { s = el("section"); s.dataset.name = id; main.append(s) }
+    s.style.order = n
+    const key = JSON.stringify([list, groups.size > 1]); if (drawn[id] == key) return; drawn[id] = key
     const open = new Set([...s.querySelectorAll("details[open]")].map(d => d.dataset.id)), at = document.activeElement
     const place = s.contains(at) ? [...s.querySelectorAll("button,a,summary")].indexOf(at) : -1
-    const head = el("div", "head"), h = el("h2", "", name + " "), ul = el("ul"); h.append(el("span", "", list.length)); head.append(h)
-    const go = list.filter(easy); if (go.length > 1 && groups.size > 1) head.append(button(say("all", go.length), () => update(go)))
-    const together = list.length > 1 && list.every(x => x.need == "installer")
-    s.style.order = together ? 1 : 0  // what can be done here comes first
-    if (together) head.append(ask(name))
-    for (const x of list) ul.append(row(x, together))
-    s.replaceChildren(head, ...together ? [el("p", "note", W.installer)] : [], ul)
+    s.replaceChildren(...build())
     for (const d of s.querySelectorAll("details")) d.open = open.has(d.dataset.id)
     if (place >= 0) [...s.querySelectorAll("button,a,summary")][place]?.focus({preventScroll:true})
-  }
+  })
   const count = (...s) => rows.filter(x => s.includes(x.state)).length, go = rows.filter(easy)
   const reading = count("reading"), moving = count("queued", "updating"), done = count("done"), failed = count("failed"), left = rows.length - done
-  $("h1").textContent = left ? say("title", new Set(rows.filter(x => x.state != "done").map(x => x.project + "/" + x.name)).size) : W.nothing
-  const decide = rows.filter(x => x.state == "ready" && x.need).length
+  $("h1").textContent = left ? say("title", left) : W.nothing
+  const decide = rows.filter(x => x.state == "ready" && x.need && !away(x)).length
   $("#now").textContent = [reading && `${W.reading}: ${rows.length - reading} / ${rows.length}`, moving && `${W.updating}: ${moving}`, done && `${W.done}: ${done}`, failed && `${W.failed}: ${failed}`,
     !reading && !moving && decide && say("decide", decide)].filter(Boolean).join(". ") + (done && !moving && !reading ? ". " + W.new_chats : "")
   $("#bar i").style.transform = `scaleX(${rows.length ? (moving || done ? done + failed : rows.length - reading) / rows.length : 1})`
-  const all = $("#all"); all.hidden = !go.length; all.disabled = !!reading && !go.length; all.textContent = say("all", go.length); all.onclick = () => { all.disabled = true; update(rows.filter(easy)).then(() => all.disabled = false) }
+  const all = $("#all"); all.hidden = !go.length; all.textContent = say("all", go.length); all.onclick = () => { all.disabled = true; update(rows.filter(easy)).then(() => all.disabled = false) }
 }
 
 let timer

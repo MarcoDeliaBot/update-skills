@@ -164,6 +164,14 @@ class Window(Base):
         x = self.row("ready")
         self.assertEqual((x["know"], len(x["signs"])), (["runs-from-internet"], 1))  # tests, data and comments do nothing
 
+    def test_a_form_filled_by_its_installer_is_not_an_edit(self):
+        self.publish({"SKILL.md": MD + "version {{VERSION}}\n"})
+        self.install({"SKILL.md": MD + "version 1.6\n", "ref.md": "a\n"})
+        self.publish({"SKILL.md": MD + "version {{VERSION}}\nmore\n"})
+        self.link()
+        self.begin("--update")
+        self.assertEqual(self.row("ready", "done", "failed")["need"], "installer")
+
     def test_claude_reads_the_skills_first(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import window as w; "
                 "d = [x for f in ('.github/a.yml', 'big.py', 'skills/z/SKILL.md') for x in (f'diff --git a/{f} b/{f}', '--- a', '+++ b', *[f'+{f} {n}' for n in range(900)])]; "
@@ -187,7 +195,7 @@ class Window(Base):
         for code, w in words.items():
             self.assertEqual(set(w), set(words["en"]), code)
             self.assertLessEqual(used, set(w))
-            self.assertEqual({k for k, v in w.items() if "{n}" in v}, {"all", "title", "decide"}, code)
+            self.assertEqual({k for k, v in w.items() if "{n}" in v}, {"all", "title", "decide", "elsewhere"}, code)
 
 
 del Base

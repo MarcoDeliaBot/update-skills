@@ -87,11 +87,15 @@ class Work:
         self.repos, self.busy, self.queue, self.auto, self.seen = {}, 0, ThreadPoolExecutor(6), False, time.time()
         self.writers = ThreadPoolExecutor(3)
         state = u.load_state()
+        inside = set()  # skills that a plugin already brings: the copy outside it is a second one
+        for i in u.installed(project):
+            if i["kind"] == "plugin":
+                inside |= {(u.project_of(i, state["results"].get(i["id"], {})), p.parent.name) for p in Path(i["path"]).glob("**/SKILL.md")}
         for i in u.to_update(state, project):
             r = state["results"][i["id"]]
             self.rows[i["id"]] = {"id": i["id"], "name": i["name"], "project": u.project_of(i, r), "url": r["url"], "state": "reading",
                                   "place": i["id"].split(":")[0], "edited": bool(r.get("edited")), "when": r.get("time", 0),
-                                  "behind": r.get("behind") or 0, "to": r["latest"], "points": [], "titles": [], "signs": [], "why": "", "need": ""}
+                                  "behind": r.get("behind") or 0, "to": r["latest"], "twin": i["kind"] != "plugin" and (u.project_of(i, r), i["name"]) in inside, "points": [], "titles": [], "signs": [], "why": "", "need": ""}
         size = {}
         for x in self.rows.values():
             size[x["project"]] = size.get(x["project"], 0) + 1
