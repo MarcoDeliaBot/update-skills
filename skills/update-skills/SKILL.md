@@ -23,7 +23,7 @@ Run `skills check`. It compares file contents with the published history, so ver
 | `edited` | Nothing new, only the user's own changes |
 | `unknown` | Its origin was not found by itself: section 4 |
 | `gone` | Its author removed it. It still works here |
-| `error` | Not checked, with the reason. Never count it as up to date |
+| `error` | Not checked, with the reason. Never count it as up to date. If the network did not answer, run `skills check` again |
 
 If nothing is new, say so in one line and stop.
 
@@ -57,7 +57,7 @@ Ask once for all of them, with your advice. "Update my skills" asks to see what 
 
 Check the result: `updated` must be `true`. Then say what was updated, what was not and why. A new session loads the new text.
 
-`skills undo NAME` goes back by downloading the previous version again; no copies are kept on the disk. It is refused after a merge with the user's edits, so say that before such an update. `skills skip NAME` keeps quiet until the next version.
+`skills undo NAME` goes back by downloading the previous version again; no copies are kept on the disk. It is refused after a merge with the user's edits, so say that before such an update. `skills skip NAME` keeps quiet about that skill until its next version. The notice comes once in every chat while something is waiting: if the user finds it too much, offer `skills quiet --days 7`.
 
 ## 4. Find where a skill comes from
 

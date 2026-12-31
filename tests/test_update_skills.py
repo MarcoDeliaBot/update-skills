@@ -236,7 +236,7 @@ class Updating(Base):
         self.assertTrue((d / "ref.md").exists())
         self.assertFalse((d / "sub").exists())
         self.assertEqual((d / "mine.txt").read_text(), "keep")
-        self.assertEqual(self.good("notify"), "")  # the version just undone is not offered again
+        self.assertEqual(self.good("notify", stdin='{"hook_event_name":"UserPromptSubmit"}'), "")  # the version just undone is not offered again
         self.assertEqual([p.name for p in (self.home / ".claude").iterdir() if p.name.startswith(".update-skills")], [])
 
     def test_own_edits_are_merged(self):
@@ -379,10 +379,22 @@ class Telling(Base):
         self.publish({"ref.md": "b\n"})
         self.link()
         self.one()
-        said = json.loads(self.good("notify", LANG="it_IT.UTF-8"))["systemMessage"]
+        ev = lambda chat: json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": chat})
+        self.assertEqual(self.good("notify", stdin=ev("robot"), CLAUDE_CODE_ENTRYPOINT="sdk-cli"), "")
+        said = json.loads(self.good("notify", stdin=ev("one"), LANG="it_IT.UTF-8"))["systemMessage"]
         self.assertIn("1 (demo)", said)
         self.assertIn("aggiorna le mie skill", said)
-        self.assertEqual(self.good("notify"), "")
+        self.assertEqual(self.good("notify", stdin=ev("one")), "")
+        self.assertIn("demo", self.good("notify", stdin=ev("two")))  # another chat is told too
+        self.good("quiet", "--days", "1")
+        self.assertEqual(self.good("notify", stdin=ev("three")), "")
+
+    def test_no_network_is_not_unknown(self):
+        self.install({"SKILL.md": MD + "https://github.com/none/none\n"})
+        r = json.loads(self.run_("check", "--json", HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9").stdout)["results"][0]
+        self.assertEqual((r["status"], r["offline"]), ("error", True))
+        s = json.loads((self.home / ".claude" / "update-skills" / "state.json").read_text())
+        self.assertEqual((s["sought"], s["more"]), ({}, True))
 
     def test_silent_when_nothing_or_broken(self):
         self.assertEqual(self.good("notify", stdin="not json"), "")
@@ -424,10 +436,10 @@ class Telling(Base):
         self.link()
         self.one()
         self.good("skip", "demo")
-        self.assertEqual(self.good("notify"), "")
+        self.assertEqual(self.good("notify", stdin='{"hook_event_name":"UserPromptSubmit"}'), "")
         self.publish({"ref.md": "c\n"})
         self.one()
-        self.assertIn("demo", self.good("notify"))
+        self.assertIn("demo", self.good("notify", stdin='{"hook_event_name":"UserPromptSubmit","session_id":"later"}'))
 
 
 class Finding(Base):

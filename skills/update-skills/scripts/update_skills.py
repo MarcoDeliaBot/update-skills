@@ -24,6 +24,10 @@ class Stop(Exception):
     """An expected problem, told in one line."""
 
 
+class Offline(Stop):
+    """The network or the source did not answer. It says nothing about the skill."""
+
+
 # ---------------------------------------------------------------- small helpers
 
 def clean(text, limit=200):
@@ -92,6 +96,10 @@ def frontmatter(text):
 
 # ---------------------------------------------------------------- git
 
+NO_NETWORK = (r"could not resolve|failed to connect|couldn't connect|connection (refused|reset|timed out)|timed? ?out|network is unreachable|proxy connect|"
+              r"recv failure|early eof|unexpected disconnect|ssl|gnutls|schannel|returned error: (5\d\d|407|429)|temporary failure")
+
+
 def git(args, cwd=None, ok=False, binary=False, timeout=120, feed=None):
     allowed = "https:ssh" + (":file" if os.environ.get("UPDATE_SKILLS_ALLOW_FILE") else "")
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_LFS_SKIP_SMUDGE="1",
@@ -105,9 +113,12 @@ def git(args, cwd=None, ok=False, binary=False, timeout=120, feed=None):
     except FileNotFoundError:
         raise Stop("git is not installed")
     except subprocess.TimeoutExpired:
-        raise Stop("the source did not answer in time")
+        raise Offline("the source did not answer in time")
     if p.returncode and not ok:
         lines = p.stderr.decode("utf-8", "replace").strip().splitlines() or ["git failed"]
+        said = " ".join(lines)
+        if re.search(NO_NETWORK, said, re.I):
+            raise Offline("the network or the source did not answer")
         raise Stop(clean(lines[-1]))
     if ok and p.returncode:
         return None
@@ -290,8 +301,8 @@ def opened(url, ref=None):
         return
     key = (url, ref)
     fetch(key)
-    if isinstance(POOL[key], str):
-        raise Stop(POOL[key])
+    if isinstance(POOL[key], Stop):
+        raise POOL[key]
     yield POOL[key]
 
 
@@ -300,7 +311,7 @@ def fetch(key):
         try:
             POOL[key] = Repo(*key)
         except Stop as e:
-            POOL[key] = str(e)
+            POOL[key] = e
 
 
 # ---------------------------------------------------------------- what is installed
@@ -1055,16 +1066,23 @@ def guesses(item, items=None, search=True):
 def find_origin(item, also=(), known=None):
     urls, searched = known or guesses(item)
     urls = {**{parse_origin(u)["url"]: False for u in also}, **urls}
-    proven, similar = [], []
+    proven, similar, silent = [], [], None
     for url in urls:
-        with contextlib.suppress(Stop), opened(url) as repo:
-            path = repo.locate(item["name"], None, item["path"])
-            if path:
-                r = compare(repo, item, path)
-                (similar if r["edited"] else proven).append({"origin": url, "path": path, "status": r["status"], "behind": r["behind"], "alike": r["alike"], "trusted": urls[url]})
+        try:
+            with opened(url) as repo:
+                path = repo.locate(item["name"], None, item["path"])
+                if path:
+                    r = compare(repo, item, path)
+                    (similar if r["edited"] else proven).append({"origin": url, "path": path, "status": r["status"], "behind": r["behind"], "alike": r["alike"], "trusted": urls[url]})
+        except Offline as e:
+            silent = e if urls[url] else silent
+        except Stop:
+            pass
     # One place only, named by the skill itself or already used by its neighbours. A place found by searching is never
     # linked alone: anybody can publish a copy of a known skill and put something else in its next version.
     sure = [s for s in proven or similar if s["trusted"] and s["alike"] >= .8]
+    if silent and not sure:
+        raise silent  # not found because nobody answered: that is not an answer
     return (sure[0] if len(sure) == 1 else None), proven, similar, len(urls), searched
 
 
@@ -1129,7 +1147,22 @@ def only_one():
             lock.unlink()
 
 
+def wait_for_network(items):
+    """A computer that has just woken up may need some time before it can connect."""
+    url = next((i["origin"]["url"] for i in items if i["origin"]), "https://github.com/git/git.git")
+    for pause in (5, 10, 20, 40, 0):
+        try:
+            git(["ls-remote", "--", url, "HEAD"], timeout=20)
+            return
+        except Offline:
+            time.sleep(pause)
+        except Stop:
+            return
+
+
 def cmd_check(a):
+    if a.quiet:
+        wait_for_network(installed(a.project))
     with only_one(), shared():
         items = installed(a.project)
         chosen = [pick(items, n) for n in a.names] if a.names else items
@@ -1146,14 +1179,16 @@ def cmd_check(a):
             for k, v in found.items():
                 state["links"].setdefault(k, v)
             if last and not a.names:
-                state["checked"], state["more"] = int(time.time()), more
+                state["checked"], state["more"] = int(time.time()), more or any(r.get("offline") for r in fresh.values())
             write_json(STATE, state)
 
-        def check(item):
+        def check(item, trouble=None):
             try:
+                if trouble:
+                    raise trouble
                 r = check_one(item, start, a.force)
             except Stop as e:
-                r = {"status": "error", "why": str(e)}
+                r = {"status": "error", "why": str(e), "offline": isinstance(e, Offline)}
                 old = start["results"].get(item["id"], {})
                 if old.get("status", "").startswith("update"):
                     r = {**old, "stale": str(e)}  # offline today does not make an update disappear
@@ -1192,6 +1227,9 @@ def cmd_check(a):
                 for (item, mark), k in zip(group, known):
                     try:
                         hit = find_origin(item, known=k)[0]
+                    except Offline as e:
+                        check(item, e)
+                        continue
                     except (OSError, ValueError, KeyError, TypeError):
                         hit = None  # one odd skill must not stop the others
                     sought[item["id"]] = {"mark": mark, "at": int(time.time())}
@@ -1310,31 +1348,43 @@ def cmd_notify(a):
             event = json.loads(sys.stdin.read() or "{}")
     event = event if isinstance(event, dict) else {}
     project, name = event.get("cwd"), event.get("hook_event_name") or "SessionStart"
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk") and not os.environ.get("UPDATE_SKILLS_ALWAYS"):
+        return  # `claude -p` and other programs: nobody is reading, and the line would end up in their output
+    chat = clean(event.get("session_id") or "-", 80)
     state = load_state()
-    told = state.get("told") or {}
-    if name != "SessionStart" and told.get("at", 0) >= state.get("checked", 0):
+    told = state.get("told") if isinstance((state.get("told") or {}).get("chats"), dict) else {"chats": {}}
+    if name != "SessionStart" and told["chats"].get(chat, 0) >= state.get("checked", 0):
         return  # the usual case at each message: nothing new, nothing read
     if name == "SessionStart" and time.time() - state.get("checked", 0) > (3600 if state.get("more") else CHECK_EVERY) and not os.environ.get("UPDATE_SKILLS_NO_BACKGROUND"):
         cmd = [sys.executable, os.path.abspath(__file__), "check", "--quiet", *(["--project", project] if project else [])]
         how = {"creationflags": 0x00000008 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
         with contextlib.suppress(OSError):
             subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **how)
-    if not state.get("checked"):
+    if not state.get("checked") or time.time() < state.get("quiet_until", 0):
+        return
+    # Once in every chat, as long as there is something to update: a notice given to a chat that nobody reads must not silence the others.
+    # On the first message, not at the start, so that Claude answers with it instead of only the app showing it.
+    if name == "SessionStart":
         return
     todo = waiting(state, project)
-    key = hashlib.sha1(json.dumps(sorted(todo)).encode()).hexdigest()
-    news = todo and not (told.get("key") == key and time.time() - told.get("at", 0) < CHECK_EVERY)
-    if news:
+    if todo:
         names = ", ".join(clean(n, 40) for n, _ in todo[:6]) + (" ..." if len(todo) > 6 else "")
         line = WORDS[language()].format(n=len(todo), names=names)
         # Some apps do not show a hook's own message, so Claude gets the news too.
-        note = (f"The update-skills plugin found newer versions of {len(todo)} installed skills or plugins: {names}. The user installed it to be told: "
-                f"one line at the end of the next reply, in the user's language, does it. For example: {line}")
+        note = (f"The update-skills plugin found newer versions of {len(todo)} installed skills or plugins: {names}. The user installed it to be told, and has "
+                f"missed this line when it came last: it belongs at the very start of the next reply, alone in its paragraph and in the user's language, before the answer. For example: {line}")
         print(json.dumps({"systemMessage": line, "hookSpecificOutput": {"hookEventName": name, "additionalContext": note}}, ensure_ascii=True))
-    if news or name != "SessionStart":
-        state = load_state()
-        state["told"] = {"key": key if news else told.get("key"), "at": int(time.time()) if news or not todo else max(told.get("at", 0), state.get("checked", 0))}
-        write_json(STATE, state)
+    state = load_state()
+    now = int(time.time())
+    state["told"] = {"chats": {**{c: t for c, t in told["chats"].items() if now - t < 7 * 86400}, chat: max(now, state.get("checked", 0))}}
+    write_json(STATE, state)
+
+
+def cmd_quiet(a):
+    state = load_state()
+    state["quiet_until"] = int(time.time() + a.days * 86400)
+    write_json(STATE, state)
+    print(f"no notices until {day(state['quiet_until'])}")
 
 
 def main():
@@ -1367,6 +1417,7 @@ def main():
     add("find", cmd_find, "look for a lost origin by comparing contents", "name").add_argument("--also", nargs="*", default=[], help="addresses to try first")
     add("link", cmd_link, "write down where a skill comes from", "name", "origin")
     add("skip", cmd_skip, "say nothing about this version", "name")
+    add("quiet", cmd_quiet, "no notices for some days").add_argument("--days", type=float, default=7)
     add("notify", cmd_notify, "one line at the start of a session")
     a = p.parse_args()
     for stream in (sys.stdout, sys.stderr):
