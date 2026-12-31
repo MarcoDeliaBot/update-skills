@@ -737,12 +737,16 @@ RISKS = [
 CODE = (".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".exe", ".dll", ".so", ".dylib", ".vbs")
 
 
+# Texts for whoever works on the project, its tests and their data: a skill does not run them. Signs found there are noted, not raised.
+BACKSTAGE = re.compile(r"(^|/)(tests?|__tests__|fixtures|evals|\.github)/|(^|/)(contributing|changelog|security|code_of_conduct)\.md$|\.(test|spec)\.\w+$|^(?!.*(hooks|mcp|settings|package|plugin)[^/]*(/|\.json)).*\.jsonl?$", re.I)
+
+
 def risks(repo, path, old, new):
     """Signs worth a look in the ADDED text only. No sign does not mean safe."""
     found, old_hosts = [], set()
 
     def add(level, sign, where, text=""):
-        if len([1 for f in found if f["sign"] == sign]) < 5:
+        if len([1 for f in found if (f["sign"], f["level"]) == (sign, level)]) < 5:
             found.append({"level": level, "sign": sign, "where": clean(where), "text": clean(text.strip(), 160)})
 
     def text_of(tree, f):
@@ -772,7 +776,8 @@ def risks(repo, path, old, new):
                 continue
             for level, sign, rx in RISKS:
                 if re.search(rx, line):
-                    add(level, sign, f"{f}:{n}", line)
+                    note = f.lower().endswith(CODE) and re.match(r"\s*(//|#(?!!)|\*|/\*)", line)  # a comment does nothing
+                    add("look" if note or BACKSTAGE.search(f) else level, sign, f"{f}:{n}", line)
             if any(hidden(c) and not (n == 1 and c == "\ufeff") and c not in "\u200d\u200c\u200e\u200f" for c in line):
                 add("high", "invisible-text", f"{f}:{n}", line)
             for h in host.findall(line):
