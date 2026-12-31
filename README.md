@@ -10,7 +10,9 @@ You install a skill. Its author improves it. Nobody tells you. Update Skills doe
 
 > Skills with a new version: 2 (brag, cold-email). To see what changes, write: update my skills
 
-You get this line once in every chat, as long as something is waiting. The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
+It reaches you in two ways: a notification of your computer (Windows, Mac, Linux), once for each new set of updates, and this line in every chat, as long as something is waiting. If Claude forgets to write the line, it is asked again.
+
+The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
 
 ## How it works
 

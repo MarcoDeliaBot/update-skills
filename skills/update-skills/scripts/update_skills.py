@@ -1369,12 +1369,10 @@ def was_written(transcript, count, first):
     return False
 
 
-# Windows shows a pop-up only for a registered name: this writes one, for this user only.
+# Sent under PowerShell's name. With a name of our own Windows 11 says yes and then files it away without showing it (seen on a real screen).
 WINDOWS_POPUP = """
 $ErrorActionPreference = 'Stop'
-$id = 'UpdateSkills'
-$key = "HKCU:\\Software\\Classes\\AppUserModelId\\$id"
-if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null; New-ItemProperty $key -Name DisplayName -Value 'Update Skills' -Force | Out-Null }
+$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
@@ -1399,7 +1397,7 @@ def popup_command(line, system=sys.platform):
 
 
 def popup(force=False, project=None):
-    """One pop-up for each new set of updates, and again after a week if it is still waiting. True if the computer showed it."""
+    """One pop-up for each new set of updates, and again after a week if it is still waiting. True if the computer took it."""
     state = load_state()
     todo = waiting(state, project)
     if not todo or not force and (os.environ.get("CLAUDE_CODE_REMOTE") or os.environ.get("UPDATE_SKILLS_POPUP") == "off" or time.time() < state.get("quiet_until", 0)):
@@ -1427,7 +1425,7 @@ def popup(force=False, project=None):
 def cmd_popup(a):
     shown = popup(a.now, a.project)
     if a.now:
-        print("shown" if shown else "not shown: nothing to update, or this computer has notifications switched off")
+        print("sent to the computer's notifications" if shown else "not shown: nothing to update, or this computer has notifications switched off")
 
 
 def in_background(*args):
