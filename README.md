@@ -20,6 +20,8 @@ On Windows the notification has buttons that work without a chat:
 
 ![The window: skills by project, what changes in each, and the buttons to update or undo.](docs/images/window.png)
 
+**Update all**, at the top of the window, takes first what needs no decision. When only the others are left, the same button updates those too: you have what is good to know in front of you.
+
 ### Without asking you
 
 In the window, tick **Update by themselves**: for everything, for the skills of one project, or for single skills. It is off until you turn it on.

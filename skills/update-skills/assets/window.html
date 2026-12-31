@@ -58,6 +58,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const PLACES = {personal:"Claude Code", shared:"~/.agents/skills", codex:"Codex", cursor:"Cursor", plugin:"Plugin", "codex-plugin":"Codex plugin", "claude.ai":"claude.ai"}
 const away = x => ["installer", "claude.ai"].includes(x.need), over = x => x.past || ["done", "undone"].includes(x.state)
 const easy = x => x.state == "ready" && !x.need, able = x => ["ready", "failed"].includes(x.state) && !away(x)
+// "Update all" takes first what needs no decision; once that is done, it is offered for the rest, with what is good to know in sight.
+const next = list => { const e = list.filter(easy); return e.length ? e : list.some(x => ["reading", "queued", "updating"].includes(x.state)) ? [] : list.filter(able) }
 let last = "", rows = [], drawn = {}
 
 const post = (what, body) => fetch(what, {method:"POST", headers:{"X-Update-Skills":"1"}, body:JSON.stringify(body)}).then(tick)
@@ -134,7 +136,7 @@ function draw(view) {
   rows = together(view.rows)
   const blocks = [["choice", view.choice, () => [choice(view.choice)]]], here = rows.filter(x => !over(x) && !(x.state == "ready" && away(x))), groups = byProject(here)
   for (const [name, list] of groups) blocks.push(["p:" + name, list, () => {
-    const head = el("div", "head"), go = list.filter(easy); head.append(heading(name, list.length))
+    const head = el("div", "head"), go = next(list); head.append(heading(name, list.length))
     if (go.length > 1 && groups.size > 1) head.append(button(say("all", go.length), () => update(go)))
     return [head, lines(list)]
   }])
@@ -159,14 +161,14 @@ function draw(view) {
     for (const d of s.querySelectorAll("details")) d.open = open.has(d.dataset.id)
     if (place >= 0) [...s.querySelectorAll("button,a,summary,input")][place]?.focus({preventScroll:true})
   })
-  const now = rows.filter(x => !x.past), count = (...s) => now.filter(x => s.includes(x.state)).length, go = rows.filter(easy)
+  const now = rows.filter(x => !x.past), count = (...s) => now.filter(x => s.includes(x.state)).length, go = next(rows.filter(x => !x.past))
   const reading = count("reading"), moving = count("queued", "updating"), done = count("done"), failed = count("failed"), left = now.length - done
   $("h1").textContent = left ? say("title", left) : W.nothing
   const decide = rows.filter(x => x.state == "ready" && x.need && !away(x)).length
   $("#now").textContent = [reading && `${W.reading}: ${now.length - reading} / ${now.length}`, moving && `${W.updating}: ${moving}`, done && `${W.done}: ${done}`, failed && `${W.failed}: ${failed}`,
     !reading && !moving && decide && say("decide", decide)].filter(Boolean).join(". ") + (done && !moving && !reading ? ". " + W.new_chats : "")
   $("#bar i").style.transform = `scaleX(${now.length ? (moving ? done + failed : now.length - reading) / now.length : 1})`
-  const all = $("#all"); all.hidden = !go.length; all.textContent = say("all", go.length); all.onclick = () => { all.disabled = true; update(rows.filter(easy)).then(() => all.disabled = false) }
+  const all = $("#all"); all.hidden = !go.length; all.textContent = say("all", go.length); all.onclick = () => { all.disabled = true; update(go).then(() => all.disabled = false) }
 }
 
 let timer
