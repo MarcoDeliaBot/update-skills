@@ -12,7 +12,7 @@ You install a skill. Its author improves it. Nobody tells you. Update Skills doe
 
 It reaches you in two ways: a notification of your computer (Windows, Mac, Linux), once for each new set of updates, and this line in every chat, as long as something is waiting. If Claude forgets to write the line, it is asked again.
 
-On Windows the notification has buttons. "See what changes" opens the Claude app with the request already written: you only send it. The others put it off or close it.
+On Windows the notification lists the skills by project and has buttons. "See what changes" opens the Claude app with the request already written: you only send it. The others put it off or close it.
 
 The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
 

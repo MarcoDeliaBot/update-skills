@@ -1415,7 +1415,8 @@ def by_project(todo, state, project=None):
         r = state["results"].get(i["id"], {})
         if i["name"] in names and r.get("status", "").startswith("update"):
             url = r.get("url") or (i["origin"] or {}).get("url") or "?"
-            mine = groups.setdefault(re.sub(r"[.]git$", "", url).rstrip("/").split("/")[-1], [])
+            owner, repo = (["", ""] + re.sub(r"[.]git$", "", url).rstrip("/").split("/"))[-2:]
+            mine = groups.setdefault(owner if repo.lower() in ("skills", "agent-skills", "claude-skills", "plugins") and owner else repo, [])
             if not any(i["name"] in g for g in groups.values()):
                 mine.append(i["name"])
     return sorted(((k, sorted(v)) for k, v in groups.items() if v), key=lambda g: (-len(g[1]), g[0]))
@@ -1425,7 +1426,7 @@ def short(names):
     """seo-audit, seo-geo, seo-page -> "seo-": audit, geo, page"""
     first = names[len(names) // 2].split("-")[0] + "-"
     if len(names) > 4 and sum(n.startswith(first) for n in names) > len(names) * .7:
-        return first + "… " + ", ".join(n[len(first):] if n.startswith(first) else n for n in names)
+        return ", ".join([n for n in names if not n.startswith(first)] + [first + "… " + ", ".join(n[len(first):] for n in names if n.startswith(first))])
     return ", ".join(names)
 
 
@@ -1522,11 +1523,28 @@ def where_to_ask():
     return "https://github.com/MarcoDeliaBot/update-skills"
 
 
+LINES = 20  # what fits above the buttons
+
+
 def toast(head, groups, link):
     """It stays on the screen until the user chooses. "Later" and "close" are Windows' own buttons, in the language of Windows."""
     safe = lambda t: html.escape(clean(t, 2000))
-    rows = "".join(f'<group><subgroup><text hint-style="body">{safe(k if len(v) < 2 else f"{k} ({len(v)})")}</text>'
-                   + (f'<text hint-style="captionSubtle" hint-wrap="true" hint-maxLines="6">{safe(short(v))}</text>' if v != [k] else "") + "</subgroup></group>" for k, v in groups)
+    row = lambda style, text, lines: f'<text hint-style="{style}" hint-wrap="true" hint-maxLines="{lines}">{safe(text)}</text>'
+    alone, many = [v[0] for _, v in groups if len(v) == 1], [(k, len(v), short(v)) for k, v in groups if len(v) > 1]
+    # Too many lines push the buttons off the screen. Small projects are shown whole first; what is cut ends with "...".
+    left, lines, rows = LINES - 2 * bool(alone), {}, []
+    many, rest = many[:left // 2], many[left // 2:]
+    left -= 2 * len(many) + bool(rest)
+    for k, _, text in reversed(many):
+        lines[k] = 1 + min(left, len(text) // 44)
+        left -= lines[k] - 1
+    for k, n, text in many:
+        rows += [row("body", f"{k} ({n})", 1), row("captionSubtle", text, lines[k])]
+    if rest:
+        rows.append(row("body", ", ".join(f"{k} ({n})" for k, n, _ in rest), 1))
+    if alone:
+        rows.append(row("body", ", ".join(alone), 2))
+    rows = "<group><subgroup>" + "".join(rows) + "</subgroup></group>"
     return (f'<toast scenario="reminder" activationType="protocol" launch="{safe(link)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{rows}</binding></visual>'
             '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'
             f'<action activationType="protocol" arguments="{safe(link)}" content="{safe(SEE[language()])}"/>'

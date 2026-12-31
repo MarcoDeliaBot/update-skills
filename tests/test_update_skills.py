@@ -523,6 +523,10 @@ class Telling(Base):
             self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["claude://code/new?q=a%20b&c=1", "snooze", "dismiss"])
         u.language = lambda: "it"
         self.assertEqual(u.request(), "aggiorna le mie skill")
+        for groups in ([(f"p{n}", [f"seo-{i}-{n}" for i in range(40)]) for n in range(30)], [(f"p{n}", [f"one{n}"]) for n in range(80)]):
+            doc = xml.dom.minidom.parseString(u.toast("h", groups, "x"))
+            self.assertLessEqual(sum(int(e.getAttribute("hint-maxLines") or 0) for e in doc.getElementsByTagName("text")), u.LINES)
+        self.assertEqual(u.short(["seo", "seo-a", "seo-b", "seo-c", "seo-d"]), "seo, seo-… a, b, c, d")
 
     def test_no_network_is_not_unknown(self):
         self.install({"SKILL.md": MD + "https://github.com/none/none\n"})
