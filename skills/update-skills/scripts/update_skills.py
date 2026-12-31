@@ -1526,6 +1526,7 @@ public static class UpdateSkillsLink {
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml($env:UPDATE_SKILLS_XML)
 $by = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id)
+try { [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($id) } catch {}  # with an older one still open Windows hides the buttons of the new one
 $by.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 Start-Sleep -Milliseconds 500
 if ($by.Setting -ne 'Enabled') { exit 3 }
