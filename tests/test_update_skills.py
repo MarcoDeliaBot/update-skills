@@ -15,7 +15,7 @@ class Base(unittest.TestCase):
         for d in (self.repo, self.home, self.project):
             d.mkdir()
         self.skills = self.home / ".claude" / "skills"
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "MOTHER", "LC_", "LANG", "XDG"))}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "MOTHER", "LC_", "LANG", "XDG", "CODEX", "CURSOR"))}
         self.env.update(HOME=str(self.home), USERPROFILE=str(self.home), UPDATE_SKILLS_ALLOW_FILE="1", UPDATE_SKILLS_NO_BACKGROUND="1", UPDATE_SKILLS_POPUP="off",
                         SKILLS_API_URL="http://127.0.0.1:9", GIT_CONFIG_GLOBAL=os.devnull)
         self.git("init", "-q", "-b", "main")
@@ -371,6 +371,81 @@ class Danger(Base):
         self.link()
         self.one()
         self.assertNotIn("\x1b", self.good("changes", "demo"))
+
+
+class OtherPrograms(Base):
+    def ids(self):
+        return {i["id"]: i for i in json.loads(self.good("scan", "--json"))}
+
+    def test_skills_of_codex_and_cursor(self):
+        for root in (self.home / ".codex" / "skills", self.home / ".cursor" / "skills", self.project / ".cursor" / "skills", self.home / ".codex" / "skills" / ".system"):
+            self.install(root=root)
+        self.assertEqual(set(self.ids()), {"codex:demo", "cursor:demo", "project-cursor:demo"})
+        to = self.publish({"ref.md": "b\n"})
+        self.good("link", "codex:demo", self.repo.as_uri() + "#skills/demo")
+        self.good("check", "codex:demo")
+        self.good("changes", "codex:demo")
+        self.assertTrue(json.loads(self.good("update", "codex:demo", "--to", to))["updated"])
+        self.assertEqual((self.home / ".codex" / "skills" / "demo" / "ref.md").read_text(), "b\n")
+        self.assertEqual((self.home / ".cursor" / "skills" / "demo" / "ref.md").read_text(), "a\n")
+        self.assertTrue((self.home / ".agents" / "update-skills" / "state.json").is_file())  # no .claude folder made for who does not use Claude
+
+    def test_lock_file_only_lends_the_origin(self):
+        self.install(root=self.home / ".codex" / "skills")
+        lock = self.home / ".agents" / ".skill-lock.json"
+        lock.parent.mkdir()
+        lock.write_text(json.dumps({"version": 3, "skills": {"demo": {"sourceType": "git", "sourceUrl": self.repo.as_uri(), "skillPath": "skills/demo/SKILL.md", "skillFolderHash": "0" * 40}}}))
+        before = lock.read_text()
+        to = self.publish({"ref.md": "b\n"})
+        self.good("check")
+        self.good("changes", "demo")
+        self.assertTrue(json.loads(self.good("update", "demo", "--to", to))["updated"])
+        self.assertEqual(lock.read_text(), before)
+
+    def test_codex_plugins(self):
+        shop = lambda v: self.publish({".claude-plugin/marketplace.json": json.dumps({"name": "shop", "plugins": [{"name": "tool", "source": "./"}]}),
+                                       ".claude-plugin/plugin.json": json.dumps({"name": "tool", "version": "9"}), ".codex-plugin/plugin.json": json.dumps({"name": "tool", "version": v})}, base=".")
+        shop("1.0")
+        home = self.home / ".codex"
+        self.install({".codex-plugin/plugin.json": json.dumps({"name": "tool", "version": "1.0"})}, "1.0", home / "plugins" / "cache" / "shop" / "tool")
+        (home / "config.toml").write_text(f'model = "x"\n[marketplaces.shop]\nsource_type = "git"\nsource = "{self.repo.as_uri()}"\n\n[plugins."tool@shop"]\nenabled = true\n'
+                                          '[marketplaces.own]\nsource_type = "local"\nsource = \'C:\\x\'\n[plugins."pdf@own"]\nenabled = true\n')
+        self.assertEqual(set(self.ids()), {"codex-plugin:tool@shop"})
+        look = lambda: json.loads(self.good("check", "--json"))["results"][0]
+        self.assertEqual(look()["status"], "current")
+        to = shop("1.1")
+        self.assertEqual((look()["status"], look()["new_version"]), ("update", "1.1"))
+        self.good("changes", "tool")
+        self.assertEqual(json.loads(self.good("update", "tool", "--to", to))["run_instead"][1], "codex plugin add tool@shop")
+
+    def test_cloned_cursor_plugin(self):
+        place = self.home / ".cursor" / "plugins" / "local" / "pack"
+        place.parent.mkdir(parents=True)
+        subprocess.run(["git", "clone", "-q", self.repo.as_uri(), str(place)], check=True, env={**self.env, "GIT_ALLOW_PROTOCOL": "file"})
+        self.assertEqual(self.ids()["cursor:demo"]["by"], "git")
+        self.publish({"ref.md": "b\n"})
+        self.assertEqual(json.loads(self.good("check", "--json"))["results"][0]["status"], "update")
+
+    def test_how_each_program_is_told(self):
+        self.install()
+        self.publish({"ref.md": "b\n"})
+        self.good("link", "demo", self.repo.as_uri() + "#skills/demo")
+        self.good("check")
+        ev = json.dumps({"hook_event_name": "sessionStart", "session_id": "c", "workspace_roots": ["/c:/work"], "is_background_agent": False})
+        said = json.loads(self.good("notify", stdin=ev))
+        self.assertEqual(list(said), ["additional_context"])
+        self.assertIn("1 (demo)", said["additional_context"])
+        self.assertEqual(self.good("notify", stdin=ev), "")
+        record = self.home / "codex.jsonl"
+        say = lambda origin, *more: record.write_text("\n".join(json.dumps(x) for x in ({"type": "session_meta", "payload": {"originator": origin}}, *more)), encoding="utf-8")
+        ask = lambda chat: self.good("notify", stdin=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": chat, "transcript_path": str(record)}))
+        say("codex_exec")
+        self.assertEqual(ask("robot"), "")
+        say("codex_cli_rs")
+        self.assertIn("demo", ask("x"))
+        self.assertIn("demo", ask("x"))
+        say("codex_cli_rs", {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Skills with a new version: 1 (demo)."}]}})
+        self.assertEqual(ask("x"), "")
 
 
 class Telling(Base):

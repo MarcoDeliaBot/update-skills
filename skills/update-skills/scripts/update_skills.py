@@ -10,7 +10,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-HOME = Path(os.environ.get("UPDATE_SKILLS_HOME") or CLAUDE / "update-skills")
+CODEX = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+CURSOR = Path.home() / ".cursor"
+# One memory for all the programs, so that the same news is not told three times.
+HOME = Path(os.environ.get("UPDATE_SKILLS_HOME") or (CLAUDE if CLAUDE.is_dir() else Path.home() / ".agents") / "update-skills")
 STATE = HOME / "state.json"
 IGNORE_DIRS = {".git", "__pycache__", "__pypackages__", "node_modules", ".venv"}
 IGNORE_FILES = {".DS_Store", "Thumbs.db", "desktop.ini"}
@@ -363,6 +366,12 @@ def installed(project=None):
     roots = [("personal", CLAUDE / "skills"), ("personal", home / ".agents" / "skills")]
     if project != home:
         roots += [("project", project / ".claude" / "skills"), ("project", project / ".agents" / "skills")]
+    others = {CODEX / "skills": "codex", CURSOR / "skills": "cursor"}
+    if project != home:
+        others.update({project / ".codex" / "skills": "project-codex", project / ".cursor" / "skills": "project-cursor"})
+    with contextlib.suppress(OSError):  # plugins that the user cloned for Cursor
+        others.update({d / "skills": "cursor" for d in sorted((CURSOR / "plugins" / "local").iterdir()) if (d / ".git").exists()})
+    roots += [("project" if label.startswith("project") else "personal", root) for root, label in others.items()]
     synced = CLAUDE / "skills" / "synced"
     if synced.is_dir():
         roots += [("claude.ai", b) for b in synced.iterdir() if b.is_dir() and not b.name.startswith(".")]
@@ -382,13 +391,13 @@ def installed(project=None):
                 continue
             seen.add(real)
             fm, _ = frontmatter(md.read_text(encoding="utf-8", errors="replace"))
-            label = "shared" if root.parent.name == ".agents" and any(o["id"] == f"{kind}:{d.name}" for o in out) else kind
+            label = others[root] if root in others else "shared" if root.parent.name == ".agents" and any(o["id"] == f"{kind}:{d.name}" for o in out) else kind
             item = {"id": f"{label}:{d.name}", "name": d.name, "kind": kind, "path": str(real), "origin": None, "by": None}
-            if (real / ".git").exists():
+            if (real / ".git").exists() or root in others and (root.parent / ".git").exists() and root.parent.parent.name == "local":
                 item["by"] = "git"
                 url = git(["remote", "get-url", "origin"], real, ok=True)
                 if url:
-                    item["origin"] = {"url": url.strip(), "path": "."}
+                    item["origin"] = {"url": url.strip(), "path": "." if (real / ".git").exists() else f"skills/{d.name}"}
             elif item["id"] in state["links"]:
                 item["origin"], item["by"] = state["links"][item["id"]], "link"
             elif fm.get("metadata.github-repo"):
@@ -400,7 +409,10 @@ def installed(project=None):
                 for lock_path, lock in locks:
                     e = (lock.get("skills") or {}).get(d.name) if isinstance(lock, dict) else None
                     if kind != "claude.ai" and isinstance(e, dict) and (kind == "project") == (lock_path.name == "skills-lock.json"):
-                        item.update(by="npx", lock=str(lock_path), tree=e.get("skillFolderHash"), was=e.get("commit"))
+                        if root in others:
+                            item["by"] = "npx-copy"  # the lock file speaks of the shared folder: good to know the origin, not to write in it
+                        else:
+                            item.update(by="npx", lock=str(lock_path), tree=e.get("skillFolderHash"), was=e.get("commit"))
                         if e.get("sourceType") in ("github", "gitlab", "git", None):
                             item["origin"] = {"url": e.get("sourceUrl") or e.get("source") or "", "path": e.get("skillPath"), "ref": e.get("ref")}
                         break
@@ -417,7 +429,7 @@ def installed(project=None):
                 except Stop:
                     item["origin"] = None
             out.append(item)
-    return out + plugins()
+    return out + plugins() + codex_plugins()
 
 
 def plugins():
@@ -440,6 +452,44 @@ def plugins():
         out.append({"id": f"plugin:{key}", "name": name, "kind": "plugin", "path": e.get("installPath", ""), "origin": origin,
                     "by": "marketplace", "market": market, "version": e.get("version"), "commit": e.get("gitCommitSha"),
                     "auto_update": m.get("autoUpdate")})
+    return out
+
+
+def codex_tables():
+    """[marketplaces.x] and [plugins."x@y"] of Codex's config.toml. Python 3.9 cannot read TOML, and these lines are written by Codex itself."""
+    out, now = {}, None
+    with contextlib.suppress(OSError):
+        for line in (CODEX / "config.toml").read_text(encoding="utf-8", errors="replace").splitlines():
+            head = re.match(r"""\s*\[(marketplaces|plugins)\.(?:"([^"]+)"|'([^']+)'|([\w-]+))\]\s*(#.*)?$""", line)
+            if head:
+                now = out.setdefault((head[1], head[2] or head[3] or head[4]), {})
+            elif line.lstrip().startswith("["):
+                now = None
+            elif now is not None:
+                pair = re.match(r"""\s*(\w+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\w+))""", line)
+                if pair:
+                    now[pair[1]] = next((v for v in pair.groups()[1:] if v is not None), "")
+    return out
+
+
+def codex_plugins():
+    """Those that come from a git marketplace. Codex keeps its own ones up to date."""
+    tables, out = codex_tables(), []
+    for (what, key), t in tables.items():
+        if what != "plugins" or "@" not in key:
+            continue
+        name, market = key.rsplit("@", 1)
+        m = tables.get(("marketplaces", market), {})
+        if m.get("source_type") != "git":
+            continue
+        try:
+            folder = max((d for d in (CODEX / "plugins" / "cache" / market / name).iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime)
+            url = parse_origin(m.get("source", ""))["url"]
+        except (OSError, ValueError, Stop):
+            continue
+        facts = next((f for f in (read_json(folder / h / "plugin.json", None) for h in (".codex-plugin", ".claude-plugin")) if isinstance(f, dict)), {})
+        out.append({"id": f"codex-plugin:{key}", "name": name, "kind": "plugin", "path": str(folder), "origin": {"url": url, "path": None, "ref": m.get("ref")},
+                    "by": "codex", "market": market, "version": facts.get("version"), "commit": folder.name if re.fullmatch(r"[0-9a-f]{40}", folder.name) else None})
     return out
 
 
@@ -559,13 +609,17 @@ def plugin_target(item):
     shop = Repo(o["url"], o.get("ref"))
     try:
         t = shop.tree(shop.head, ".")
-        if ".claude-plugin/marketplace.json" not in t:
+        lists = [".agents/plugins/marketplace.json"] * (item["by"] == "codex") + [".claude-plugin/marketplace.json"]
+        place = next((f for f in lists if f in t), None)
+        if not place:
             raise Stop("the marketplace has no list of plugins")
-        book = json.loads(shop.blob(t[".claude-plugin/marketplace.json"][0]))
+        book = json.loads(shop.blob(t[place][0]))
         entry = next((p for p in book.get("plugins", []) if p.get("name") == item["name"]), None)
         if not entry:
             raise Stop("no longer listed in its marketplace")
         src = entry.get("source")
+        if isinstance(src, dict) and src.get("source") == "local":
+            src = src.get("path") or "."
         if isinstance(src, str):
             base = (book.get("metadata") or {}).get("pluginRoot", "") if not src.startswith("./") else ""
             path = str(PurePosixPath(base.replace("./", "", 1)) / src).strip("/") or "."
@@ -588,8 +642,10 @@ def compare_plugin(item):
     try:
         t = repo.tree(repo.head, path)
         version = entry.get("version")
-        if ".claude-plugin/plugin.json" in t:
-            version = json.loads(repo.blob(t[".claude-plugin/plugin.json"][0])).get("version") or version
+        facts = [".codex-plugin/plugin.json"] * (item["by"] == "codex") + [".claude-plugin/plugin.json"]
+        facts = next((f for f in facts if f in t), None)
+        if facts:
+            version = json.loads(repo.blob(t[facts][0])).get("version") or version
         r = {"latest": repo.head, "base": item.get("commit"), "new_version": clean(version or ""), "edited": [], "extra": [], "behind": 0, "path": path,
              "url": repo.url, "ref": repo.ref, "status": "current", "time": int(git(["log", "-1", "--format=%ct", repo.head], repo.dir))}
         if version and item.get("version") not in (None, "unknown"):
@@ -923,6 +979,8 @@ def install(item, r, target, discard=False):
 
 
 def other_way(item):
+    if item["by"] == "codex":
+        return [f"codex plugin marketplace upgrade {item['market']}", f"codex plugin add {item['name']}@{item['market']}"]
     if item["kind"] == "plugin":
         return [f"claude plugin marketplace update {item['market']}", f"claude plugin update {item['name']}@{item['market']}"]
     if item["by"] == "git":
@@ -1343,8 +1401,9 @@ def waiting(state, project=None):
 
 
 def headline(todo):
-    names = ", ".join(clean(n, 40) for n, _ in todo[:6]) + (" ..." if len(todo) > 6 else "")
-    return names, WORDS[language()].format(n=len(todo), names=names)
+    todo = list(dict.fromkeys(n for n, _ in todo))  # the same skill can be there for two programs
+    names = ", ".join(clean(n, 40) for n in todo[:6]) + (" ..." if len(todo) > 6 else "")
+    return len(todo), names, WORDS[language()].format(n=len(todo), names=names)
 
 
 def was_written(transcript, count, first):
@@ -1357,14 +1416,15 @@ def was_written(transcript, count, first):
     except (OSError, TypeError, ValueError):
         return None
     for line in lines:
-        if '"assistant"' not in line or first not in line:
+        if first not in line:
             continue
-        with contextlib.suppress(ValueError, AttributeError, TypeError):
+        with contextlib.suppress(ValueError, AttributeError, TypeError, KeyError):
             d = json.loads(line)
-            if d.get("type") != "assistant":
+            said = d["message"] if d.get("type") == "assistant" else d.get("payload") or {}  # Claude Code, or Codex
+            if said.get("role") != "assistant" and d.get("type") != "assistant":
                 continue
-            for part in d["message"]["content"]:
-                if part.get("type") == "text" and first in part["text"] and re.search(rf"(?<!\d){count}(?!\d)", part["text"]):
+            for part in said["content"]:
+                if part.get("type") in ("text", "output_text") and first in part["text"] and re.search(rf"(?<!\d){count}(?!\d)", part["text"]):
                     return True
     return False
 
@@ -1374,7 +1434,7 @@ def was_written(transcript, count, first):
 WINDOWS_POPUP = r"""
 $ErrorActionPreference = 'Stop'
 $id = 'MarcoDeliaBot.UpdateSkills'
-$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Update Skills for Claude.lnk'
+$link = Join-Path ([Environment]::GetFolderPath('Programs')) "$env:UPDATE_SKILLS_NAME.lnk"
 try {
   if (-not (Test-Path $link)) {
     Add-Type -TypeDefinition @"
@@ -1412,6 +1472,7 @@ $by.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 Start-Sleep -Milliseconds 500
 if ($by.Setting -ne 'Enabled') { exit 3 }
 """
+APP = "Update Skills for Claude" if CLAUDE.is_dir() else "Update Skills"
 ICONS = Path(__file__).resolve().parent.parent / "assets"
 
 
@@ -1421,9 +1482,9 @@ def popup_command(head, line, system=sys.platform):
         exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
         return [exe, "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(WINDOWS_POPUP.encode("utf-16-le")).decode()]
     if system == "darwin":
-        return ["osascript", "-e", "on run a", "-e", 'display notification (item 2 of a) with title "Update Skills for Claude" subtitle (item 1 of a)', "-e", "end run", head, line]
+        return ["osascript", "-e", "on run a", "-e", 'display notification (item 2 of a) with title "' + APP + '" subtitle (item 1 of a)', "-e", "end run", head, line]
     if system.startswith("linux") and shutil.which("notify-send") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-        return ["notify-send", "--app-name=Update Skills for Claude", f"--icon={ICONS / 'icon.png'}", "--", head, line]
+        return ["notify-send", f"--app-name={APP}", f"--icon={ICONS / 'icon.png'}", "--", head, line]
     return None
 
 
@@ -1442,7 +1503,7 @@ def popup(force=False, project=None):
     if not force and marks <= seen and time.time() - last.get("at", 0) < 7 * 86400:
         return False
     before, after = WORDS[language()].split("{names}")
-    head, line = before.format(n=len(todo)).rstrip(" (（"), headline(todo)[0] + after.lstrip(")）")
+    head, line = before.format(n=headline(todo)[0]).rstrip(" (（"), headline(todo)[1] + after.lstrip(")）")
     cmd = popup_command(head, line)
     if not cmd:
         return False
@@ -1450,7 +1511,7 @@ def popup(force=False, project=None):
         if os.name == "nt":  # a copy, because the plugin's folder changes at each version
             HOME.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ICONS / "icon.ico", HOME / "icon.ico")
-    os.environ.update(UPDATE_SKILLS_HEAD=head, UPDATE_SKILLS_LINE=line, UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
+    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_HEAD=head, UPDATE_SKILLS_LINE=line, UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
     with contextlib.suppress(OSError):
         os.chdir(Path.home())  # do not keep the user's project folder busy
     try:
@@ -1475,6 +1536,18 @@ def in_background(*args):
         subprocess.Popen([sys.executable, os.path.abspath(__file__), *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **how)
 
 
+def nobody_reads(event):
+    """`claude -p`, `codex exec` and other programs: the line would end up in their output."""
+    if os.environ.get("UPDATE_SKILLS_ALWAYS"):
+        return False
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk") or event.get("is_background_agent"):
+        return True
+    with contextlib.suppress(OSError, ValueError, TypeError, AttributeError, KeyError):
+        with open(event["transcript_path"], encoding="utf-8") as f:
+            return "exec" in str(json.loads(f.readline())["payload"]["originator"])
+    return False
+
+
 def cmd_notify(a):
     """Called when a session starts and at each message. Answers at once from the last result; the check runs in the background.
 
@@ -1485,16 +1558,21 @@ def cmd_notify(a):
             event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
     event = event if isinstance(event, dict) else {}
     project, name = event.get("cwd"), event.get("hook_event_name") or "SessionStart"
-    if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk") and not os.environ.get("UPDATE_SKILLS_ALWAYS"):
-        return  # `claude -p` and other programs: nobody is reading, and the line would end up in their output
-    chat = clean(event.get("session_id") or "-", 80)
+    cursor = name[:1].islower()  # Cursor writes sessionStart, and takes notes for its agent only there
+    if cursor:
+        name = "SessionStart"
+        roots = event.get("workspace_roots") or [None]
+        project = re.sub(r"^/(?=[A-Za-z]:)", "", str(roots[0])) if roots[0] else project
+    if nobody_reads(event):
+        return
+    chat = clean(event.get("session_id") or event.get("conversation_id") or "-", 80)
     state = load_state()
     told = state.get("told") if isinstance((state.get("told") or {}).get("chats"), dict) else {"chats": {}}
     last = told["chats"].get(chat, 0)
     last = last if isinstance(last, dict) else {"at": last}
     tries = 0
-    if name != "SessionStart" and last["at"] >= state.get("checked", 0):
-        if not last.get("tries"):
+    if (cursor or name != "SessionStart") and last["at"] >= state.get("checked", 0):
+        if cursor or not last.get("tries"):
             return  # the usual case at each message: nothing new, nothing read
         # Handing the line to Claude is not the same as the user reading it: look at what was written, and say it again if it is missing.
         if last["tries"] >= 3 or was_written(event.get("transcript_path"), last["n"], last["first"]) is not False:
@@ -1508,20 +1586,20 @@ def cmd_notify(a):
         return
     # Once in every chat, as long as there is something to update: a notice given to a chat that nobody reads must not silence the others.
     # On the first message, not at the start, so that Claude answers with it instead of only the app showing it.
-    if name == "SessionStart":
+    if name == "SessionStart" and not cursor:
         return
     todo = waiting(state, project)
     if todo:
-        names, line = headline(todo)
+        count, names, line = headline(todo)
         # Some apps do not show a hook's own message, so Claude gets the news too.
-        note = (f"The update-skills plugin found newer versions of {len(todo)} installed skills or plugins: {names}. The user installed it to be told, and has "
+        note = (f"The update-skills plugin found newer versions of {count} installed skills or plugins: {names}. The user installed it to be told, and has "
                 f"missed this line when it came last: it belongs at the very start of the next reply, alone in its paragraph and in the user's language, before the answer. For example: {line}")
-        print(json.dumps({"systemMessage": line, "hookSpecificOutput": {"hookEventName": name, "additionalContext": note}}, ensure_ascii=True))
+        print(json.dumps({"additional_context": note} if cursor else {"systemMessage": line, "hookSpecificOutput": {"hookEventName": name, "additionalContext": note}}, ensure_ascii=True))
         if not os.environ.get("UPDATE_SKILLS_NO_BACKGROUND"):
             in_background("popup", *(["--project", project] if project else []))
     state = load_state()
     now = int(time.time())
-    mark = {"at": max(now, state.get("checked", 0)), **({"tries": tries + 1, "n": len(todo), "first": clean(todo[0][0], 40)} if todo else {})}
+    mark = {"at": max(now, state.get("checked", 0)), **({"tries": tries + 1, "n": count, "first": clean(todo[0][0], 40)} if todo else {})}
     state["told"] = {"chats": {**{c: t for c, t in told["chats"].items() if now - (t["at"] if isinstance(t, dict) else t) < 7 * 86400}, chat: mark}}
     write_json(STATE, state)
 

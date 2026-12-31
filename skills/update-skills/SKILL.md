@@ -11,6 +11,8 @@ A skill copied onto a computer stays as it is: nobody tells the user when its au
 
 `skills` below means `python3 "<this skill's folder>/scripts/update_skills.py"` (`python` on Windows). It needs Python 3.9+ and git. Answer in the user's language, in plain words. Commit codes, statuses and sign names are for you, not for the user.
 
+It looks at the skills of Claude Code, Codex and Cursor, whichever program you are. The first part of a name says where the skill is: `personal:` Claude Code, `codex:`, `cursor:`, `shared:` the folder `~/.agents/skills` used by several programs, `project...:` this project, `claude.ai:` the account, `plugin:` and `codex-plugin:` plugins. The same skill can be there twice: update both. In a sandbox, as in Codex, `check`, `changes` and `update` need the network and write outside the project: ask for that permission instead of reporting a failure.
+
 ## 1. Check
 
 Run `skills check`. It compares file contents with the published history, so version numbers written by authors do not matter.

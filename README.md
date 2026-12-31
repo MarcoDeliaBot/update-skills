@@ -24,15 +24,32 @@ An example of the chat. Claude’s words change from time to time.
 
 ## Install
 
+**Claude Code**
+
     claude plugin marketplace add MarcoDeliaBot/update-skills
     claude plugin install update-skills@update-skills
+
+**Codex**
+
+    codex plugin marketplace add MarcoDeliaBot/update-skills
+    codex plugin add update-skills@update-skills
+
+Then open Codex, write `/hooks` and approve the two hooks. Until you do, Codex does not run them and there is no notice.
+
+**Cursor**
+
+    git clone https://github.com/MarcoDeliaBot/update-skills ~/.cursor/plugins/local/update-skills
+
+Then restart Cursor. This part follows Cursor's documentation but has not been tried in the real program yet: if something is wrong, please open an issue.
+
+One installation is enough to check the skills of all three programs.
 
 It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 
 ## What it does differently
 
 - **It recognises skills copied by hand.** It compares the files with the whole published history of the project, so it can tell which version you have even if nobody wrote it down.
-- **It covers what is on your computer:** hand-copied skills, `npx skills`, `gh skill`, git clones, plugins, and skills synced from claude.ai.
+- **It covers Claude Code, Codex and Cursor:** hand-copied skills, `npx skills`, `gh skill`, git clones, plugins, and skills synced from claude.ai.
 - **It does not trust copies.** Anybody can republish a known skill and change it later. An origin found by searching is never used without your yes.
 - **You get the version you saw.** The update installs exactly the version you were shown, even if the author publishes another one a minute later.
 - **It keeps your own changes.** They are merged; if they collide with the author's, nothing is touched.
@@ -48,7 +65,8 @@ It needs Python 3.9+ and git. No accounts, no keys, no other packages.
 - Skills in your claude.ai account cannot be replaced from a computer: it prepares the file, you upload it.
 - `gh skill`, git clones and plugins are updated by their own program, which installs the latest version.
 - On Windows the notification needs an entry in the Start menu, "Update Skills for Claude". It stays there if you remove the plugin: delete it by hand. `UPDATE_SKILLS_POPUP=off` turns the notification off.
-- This is an independent project, not made by Anthropic.
+- Cursor's own marketplace plugins are not checked: Cursor does not say where it keeps them.
+- This is an independent project, not made by Anthropic, OpenAI or Cursor.
 
 ## What leaves your computer
 
