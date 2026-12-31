@@ -1559,7 +1559,7 @@ def say(key):
     return (words.get(language()) or {}).get(key) or words.get("en", {}).get(key) or key
 
 
-LINES = 17  # what fits above the buttons
+PROJECTS = 7  # what fits above the buttons: with more, Windows leaves the buttons out without a word (seen on a real screen)
 
 
 def toast(head, groups, see, update=None):
@@ -1567,14 +1567,15 @@ def toast(head, groups, see, update=None):
     "Later" is Windows' own button, in the language of Windows; the cross closes."""
     safe = lambda t: html.escape(clean(t, 300))
     many, alone = [g for g in groups if len(g[1]) > 1], [v[0] for _, v in groups if len(v) == 1]
-    room = (LINES - (2 if alone else 0)) // 2
+    room = PROJECTS - bool(alone)
     if len(many) > room:
         rest = many[room - 1:]
         many = many[:room - 1] + [("+ " + ", ".join(k for k, _ in rest), [n for _, v in rest for n in v])]
-    rows = "".join(f'<group><subgroup hint-weight="1"><text hint-style="base">{safe(k)}: {len(v)}</text>'
-                   f'<text hint-style="captionSubtle">{safe(short(v))}</text></subgroup></group>' for k, v in many)
+    texts = [f'<text hint-style="base">{safe(k)}: {len(v)}</text><text hint-style="captionSubtle">{safe(short(v))}</text>' for k, v in many]
     if alone:
-        rows += f'<group><subgroup><text hint-style="base" hint-wrap="true" hint-maxLines="2">{safe(", ".join(alone))}</text></subgroup></group>'
+        texts.append(f'<text hint-style="base" hint-wrap="true" hint-maxLines="2">{safe(", ".join(alone))}</text>')
+    # Few blocks, because each adds an empty space; not one alone, because Windows cuts a block that is too tall.
+    rows = "".join(f'<group><subgroup>{"".join(texts[n:n + 4])}</subgroup></group>' for n in range(0, len(texts), 4))
     button = lambda link, words: f'<action activationType="protocol" arguments="{html.escape(link)}" content="{safe(words)}"/>'
     return (f'<toast scenario="reminder" activationType="protocol" launch="{html.escape(see)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{rows}</binding></visual>'
             '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'

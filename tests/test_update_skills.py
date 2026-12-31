@@ -534,7 +534,7 @@ class Telling(Base):
         self.assertEqual(u.request(), "aggiorna le mie skill")
         for groups in ([(f"p{n}", [f"seo-{i}-{n}" for i in range(40)]) for n in range(30)], [(f"p{n}", [f"one{n}"]) for n in range(80)]):
             doc = xml.dom.minidom.parseString(u.toast("h", groups, "x"))
-            self.assertLessEqual(sum(int(e.getAttribute("hint-maxLines") or 1) for e in doc.getElementsByTagName("text")) - 1, u.LINES)
+            self.assertLessEqual(len(doc.getElementsByTagName("text")) - 1, u.PROJECTS * 2)
         self.assertEqual(u.short(["seo", "seo-a", "seo-b", "seo-c", "seo-d"]), "seo, seo-… a, b, c, d")
 
     def test_no_network_is_not_unknown(self):
