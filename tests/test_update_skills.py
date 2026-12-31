@@ -337,6 +337,10 @@ class Danger(Base):
         self.assertLessEqual({"runs-from-internet", "hides-from-user", "touches-secrets", "new-program", "new-website"}, {s["sign"] for s in c["signs"]})
         self.assertIn("serious signs", self.bad("update", "demo", "--to", c["to"]))
 
+    def test_files_outside_the_folder(self):
+        c = self.signs({"SKILL.md": MD + "Run ${CLAUDE_PLUGIN_ROOT}/scripts/go.py, then see ../other/ref.md and ~/.claude/skills/demo/ref.md\n"})
+        self.assertEqual([s["text"] for s in c["signs"]], ["${CLAUDE_PLUGIN_ROOT}/scripts/go.py, ../other/ref.md"])
+
     def test_invisible_text(self):
         c = self.signs({"SKILL.md": MD + "hello\U000e0041\U000e0042 there\n"})
         self.assertIn("invisible-text", {s["sign"] for s in c["signs"]})

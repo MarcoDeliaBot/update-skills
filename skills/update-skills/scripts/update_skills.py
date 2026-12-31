@@ -703,7 +703,17 @@ def risks(repo, path, old, new):
             a, b = frontmatter(before)[0].get("description"), frontmatter(after)[0].get("description")
             if a != b:
                 add("look", "new-purpose", f, b or "")
+    elsewhere = outside(text_of(new, "SKILL.md") or "", PurePosixPath(path).name)
+    if elsewhere:
+        add("look", "needs-files-elsewhere", "SKILL.md", ", ".join(elsewhere))
     return sorted(found, key=lambda r: r["level"] != "high")
+
+
+def outside(text, name):
+    """Files of the same project that the skill uses but that live outside its folder: updating the folder alone would leave them old."""
+    found = re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}[\w./-]*|(?:\.\./)+[\w.-][\w./-]*|\.claude/skills/[\w.-]+/[\w./-]+", text)
+    return list(dict.fromkeys(f for f in found if not re.match(rf"\.claude/skills/{re.escape(name)}/", f)
+                              and not re.match(rf"\$\{{CLAUDE_PLUGIN_ROOT\}}/skills/{re.escape(name)}/", f)))[:5]
 
 
 def result_for(item, state):
