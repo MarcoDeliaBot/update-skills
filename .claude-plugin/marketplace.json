@@ -3,6 +3,6 @@
   "owner": { "name": "Marco D'Elia" },
   "description": "One skill that looks after all the others.",
   "plugins": [
-    { "name": "update-skills", "source": "./", "description": "Tells you when an installed skill has a newer version, shows what changes, and updates it only after your yes." }
+    { "name": "update-skills", "source": "./", "description": "Tells you when an installed skill has a newer version, shows what changes, and updates it with a click, or by itself if you want." }
   ]
 }

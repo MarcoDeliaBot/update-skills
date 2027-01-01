@@ -242,6 +242,12 @@ class Window(Base):
         p = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], env=self.env, capture_output=True, text=True)
         self.assertEqual(p.stdout.strip(), "[(False, None), (True, None), None, None, None, None, None]", p.stderr)
 
+    def test_one_version_everywhere(self):
+        top = ROOT.parent.parent
+        found = {json.loads((top / d / "plugin.json").read_text(encoding="utf-8"))["version"] for d in (".claude-plugin", ".codex-plugin", ".cursor-plugin")}
+        self.assertEqual(len(found), 1)
+        self.assertIn(f"## {found.pop()}\n", (top / "CHANGELOG.md").read_text(encoding="utf-8"))
+
     def test_words_in_every_language(self):
         words = json.loads((ROOT / "assets" / "words.json").read_text(encoding="utf-8"))
         p = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import update_skills as u; print(*u.WORDS)", str(SCRIPT.parent)], capture_output=True, text=True)
