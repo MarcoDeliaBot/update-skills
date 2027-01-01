@@ -32,11 +32,11 @@ In the window, tick **Update by themselves**: for everything, for the skills of 
 
 On Mac and Linux the notification has no buttons. Ask Claude to open the window of Update Skills.
 
-The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates only after your yes. The notice speaks 28 languages; the explanations speak yours.
+The very first check takes from a few seconds to a few minutes, depending on how many skills you have. Then it explains what changes, points out what deserves a look, and updates after your yes, or by itself if you turned that on. The notice speaks 28 languages; the explanations speak yours.
 
 ## How it works
 
-![It compares your files with every published version. It tells you in one line, in your language. You decide: nothing is installed without your yes.](docs/images/how-it-works.png)
+![It compares your files with every published version. It tells you in one line, in your language. You decide: with a click, or by itself if you want.](docs/images/how-it-works.png)
 
 An example of the chat. Claude’s words change from time to time.
 
