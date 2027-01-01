@@ -864,9 +864,10 @@ def review(item, r, note=True):
            "published_less_than_3_days_ago": time.time() - when < FRESH, "versions": [f"{day(v['time'])} {v['subject']}" for v in r.get("versions", [])[:20]],
            "added": sorted(f for f in new if f not in old), "removed": sorted(f for f in old if f not in new),
            "changed": sorted(f for f in new if f in old and old[f] != new[f]), "your_edits": r["edited"], "your_files": r["extra"], "signs": signs}
+    elsewhere = item["kind"] != "plugin" and any(s["sign"] == "needs-files-elsewhere" for s in signs)
     with LOCK if note else contextlib.nullcontext():
         state = load_state()
-        state["reviewed"][item["id"]] = {"to": r["latest"], "high": any(s["level"] == "high" for s in signs)}
+        state["reviewed"][item["id"]] = {"to": r["latest"], "high": any(s["level"] == "high" for s in signs), "installer": elsewhere}
         if note:
             write_json(STATE, state)
     return out, ["".join(c if c == "\t" or c.isprintable() and not hidden(c) else "\u25a1" for c in ln) for ln in diff.split("\n")]
@@ -1532,6 +1533,34 @@ def project_of(item, r):
     return owner if repo.lower() in ("skills", "agent-skills", "claude-skills", "plugins") and owner else repo
 
 
+def can_update(state, project=None):
+    """Whether "Update" has something to do. Not if all that waits needs its project's installer, or lives in the claude.ai account."""
+    families = {}
+    for i in to_update(state, project):
+        if i["kind"] == "plugin":
+            return True
+        if i["kind"] != "claude.ai":
+            families.setdefault(state["results"][i["id"]]["url"], []).append(i)
+    for family in families.values():  # one that needs the installer means that all of its family do
+        known = [state["reviewed"].get(i["id"], {}) for i in family]
+        known = [k["installer"] if "installer" in k and k.get("to") == state["results"][i["id"]]["latest"] else None for i, k in zip(family, known)]
+        if True in known:
+            continue
+        unread = [i for i, k in zip(family, known) if k is None]
+        if len(unread) > 8:
+            return True  # too long to read for a button: the window says it
+        try:
+            for i in unread:
+                review(i, state["results"][i["id"]])
+                if load_state()["reviewed"][i["id"]]["installer"]:
+                    break
+            else:
+                return True
+        except Exception:  # no network, or a skill that moved: the window will tell
+            return True
+    return False
+
+
 def by_project(state, project=None):
     """[(project, [names])], the largest first. Skills of one author usually change together, and 60 names in a row tell nothing."""
     groups = {}
@@ -1729,6 +1758,8 @@ def popup(force=False, project=None, done=()):
             names.setdefault(p, []).append(n)
         head, line, note, groups = note, ", ".join(n for _, n in done), "", sorted(names.items(), key=lambda g: -len(g[1]))
     see, update, later = buttons(project) if os.name == "nt" else ("", None, None)
+    if update and news and not can_update(state, project):
+        update = None
     cmd = popup_command(head, line)
     if not cmd:
         return False

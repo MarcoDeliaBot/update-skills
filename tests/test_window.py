@@ -164,6 +164,19 @@ class Window(Base):
         x = self.row("ready")
         self.assertEqual((x["know"], len(x["signs"])), (["runs-from-internet"], 1))  # tests, data and comments do nothing
 
+    def test_no_update_button_when_it_could_do_nothing(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import update_skills as u; print(u.can_update(u.load_state()))"
+        for text, answer in (("see ../other/x.md\n", "False"), ("more\n", "True")):
+            with self.subTest(answer):
+                self.setUp()
+                self.install()
+                self.publish({"SKILL.md": MD + text})
+                self.link()
+                self.good("check")
+                for _ in range(2):  # the second time from what it remembers
+                    p = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], env=self.env, cwd=self.project, capture_output=True, text=True)
+                    self.assertEqual(p.stdout.strip(), answer, p.stderr)
+
     def test_a_form_filled_by_its_installer_is_not_an_edit(self):
         self.publish({"SKILL.md": MD + "version {{VERSION}}\n"})
         self.install({"SKILL.md": MD + "version 1.6\n", "ref.md": "a\n"})

@@ -1,5 +1,9 @@
 # What changed
 
+## 0.7.4
+
+- The notification has no "Update" button when all that waits needs its own project's installer.
+
 ## 0.7.3
 
 - The notification that you put off comes back new. Before, Windows showed the old one again, with the list and the buttons of the day before.
