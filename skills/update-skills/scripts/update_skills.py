@@ -1654,9 +1654,9 @@ def say(key):
 PROJECTS = 7  # what fits above the buttons: with more, Windows leaves the buttons out without a word (seen on a real screen)
 
 
-def toast(head, groups, see, update=None, note=""):
+def toast(head, groups, see, update=None, note="", later=None):
     """It stays on the screen until the user chooses. One line for each project and one with its skills: the window shows them all.
-    "Later" is Windows' own button, in the language of Windows; the cross closes."""
+    "Tomorrow" is ours: Windows' own snooze brings back a photocopy, with the list and the buttons of the day before. The cross closes."""
     safe = lambda t: html.escape(clean(t, 300))
     many, alone = [g for g in groups if len(g[1]) > 1], [v[0] for _, v in groups if len(v) == 1]
     room = PROJECTS - bool(alone)
@@ -1670,9 +1670,9 @@ def toast(head, groups, see, update=None, note=""):
     rows = "".join(f'<group><subgroup>{"".join(texts[n:n + 4])}</subgroup></group>' for n in range(0, len(texts), 4))
     button = lambda link, words: f'<action activationType="protocol" arguments="{html.escape(link)}" content="{safe(words)}"/>'
     return (f'<toast scenario="reminder" activationType="protocol" launch="{html.escape(see)}"><visual><binding template="ToastGeneric"><text>{safe(head)}</text>{f"<text>{safe(note)}</text>" if note else ""}{rows}</binding></visual>'
-            '<actions><input id="later" type="selection" defaultInput="1440"><selection id="60" content="1 h"/><selection id="1440" content="24 h"/></input>'
+            '<actions>'
             + (button(update, say("update")) if update else "") + button(see, SEE[language()]) +
-            '<action activationType="system" arguments="snooze" hint-inputId="later" content=""/>'
+            (button(later, say("later")) if later else "")
             + ("" if update else '<action activationType="system" arguments="dismiss" content=""/>') + '</actions><audio silent="true"/></toast>')
 
 
@@ -1680,9 +1680,15 @@ def buttons(project=None):
     """Where the buttons lead: this skill's own window, or Claude if this computer does not allow it."""
     try:
         import window
-        return window.link("see", project), window.link("update", project)
-    except Exception:  # a notification with one button less is better than none
-        return where_to_ask(), None
+        return window.link("see", project), window.link("update", project), window.link("later")
+    except Exception:  # a notification with fewer buttons is better than none
+        return where_to_ask(), None, None
+
+
+def tomorrow():
+    """The button "Tomorrow": then the notification is made again, with what is waiting at that moment."""
+    last = read_json(HOME / "popup.json", {})
+    write_json(HOME / "popup.json", {**(last if isinstance(last, dict) else {}), "later": int(time.time()) + 86400})
 
 
 def popup_command(head, line, system=sys.platform):
@@ -1709,7 +1715,9 @@ def popup(force=False, project=None, done=()):
     last = read_json(file, {})
     seen = set(last.get("seen", [])) if isinstance(last, dict) else set()
     marks = {f"{n}@{latest}" for n, latest in todo}
-    news = bool(todo) and (force or not marks <= seen or time.time() - last.get("at", 0) >= 7 * 86400)
+    last = last if isinstance(last, dict) else {}
+    later = last.get("later", 0)
+    news = bool(todo) and (force or time.time() >= later and (bool(later) or not marks <= seen or time.time() - last.get("at", 0) >= 7 * 86400))
     if not news and not done:
         return False
     before, after = WORDS[language()].split("{names}")
@@ -1720,7 +1728,7 @@ def popup(force=False, project=None, done=()):
         for p, n in done:
             names.setdefault(p, []).append(n)
         head, line, note, groups = note, ", ".join(n for _, n in done), "", sorted(names.items(), key=lambda g: -len(g[1]))
-    see, update = buttons(project) if os.name == "nt" else ("", None)
+    see, update, later = buttons(project) if os.name == "nt" else ("", None, None)
     cmd = popup_command(head, line)
     if not cmd:
         return False
@@ -1728,7 +1736,7 @@ def popup(force=False, project=None, done=()):
         if os.name == "nt":  # a copy, because the plugin's folder changes at each version
             HOME.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ICONS / "icon.ico", HOME / "icon.ico")
-    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, groups, see, update if news else None, note), UPDATE_SKILLS_OPENS=f'"{see.split("&p=")[0]}"', UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
+    os.environ.update(UPDATE_SKILLS_NAME=APP, UPDATE_SKILLS_XML=toast(head, groups, see, update if news else None, note, later if news else None), UPDATE_SKILLS_OPENS=f'"{see.split("&p=")[0]}"', UPDATE_SKILLS_ICON=str(HOME / "icon.ico"))
     with contextlib.suppress(OSError):
         os.chdir(Path.home())  # do not keep the user's project folder busy
     try:

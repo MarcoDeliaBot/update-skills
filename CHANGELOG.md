@@ -1,5 +1,9 @@
 # What changed
 
+## 0.7.3
+
+- The notification that you put off comes back new. Before, Windows showed the old one again, with the list and the buttons of the day before.
+
 ## 0.7.2
 
 - "Update all" is there also when only the skills to decide about are left.

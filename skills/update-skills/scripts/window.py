@@ -71,10 +71,12 @@ def secret():
 
 
 def clicked(url):
-    """(update?, project) for a link of ours, None for anything else: any web page can try to open an `update-skills:` link."""
-    m = re.fullmatch(r"update-skills:/*(see|update)/?\?k=([0-9a-f]{32})(?:&p=([^&\"]*))?", url)
+    """(update?, project) for a link of ours, "later" for the button "Tomorrow", None for anything else: any web page can try to open an `update-skills:` link."""
+    m = re.fullmatch(r"update-skills:/*(see|update|later)/?\?k=([0-9a-f]{32})(?:&p=([^&\"]*))?", url)
     if not m or not secrets.compare_digest(m[2], secret()):
         return None
+    if m[1] == "later":
+        return "later"
     project = urllib.parse.unquote(m[3] or "")
     return m[1] == "update", project if project and Path(project).is_dir() else None
 
@@ -504,6 +506,9 @@ if __name__ == "__main__":
     asked = clicked(sys.argv[1]) if len(sys.argv) == 2 else None
     if asked is None:
         sys.exit(2)
+    if asked == "later":
+        u.tomorrow()
+        sys.exit(0)
     if sys.stdout is None:  # pythonw has no console
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     os.chdir(Path.home())

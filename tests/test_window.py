@@ -238,9 +238,9 @@ class Window(Base):
     def test_links_of_strangers_are_refused(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import window as w; k = w.secret(); "
                 "print([w.clicked(x) for x in (f'update-skills:see?k={k}', f'update-skills://update/?k={k}', 'update-skills:update', f'update-skills:update?k={k[::-1]}x', "
-                "'update-skills:update?k=' + '0' * 32, f'update-skills:run?k={k}', f'update-skills:see?k={k}\\\" --x')])")
+                "'update-skills:update?k=' + '0' * 32, f'update-skills:run?k={k}', f'update-skills:later?k={k}', f'update-skills:later?k={k[::-1]}x', f'update-skills:see?k={k}\\\" --x')])")
         p = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], env=self.env, capture_output=True, text=True)
-        self.assertEqual(p.stdout.strip(), "[(False, None), (True, None), None, None, None, None, None]", p.stderr)
+        self.assertEqual(p.stdout.strip(), "[(False, None), (True, None), None, None, None, None, 'later', None, None]", p.stderr)
 
     def test_one_version_everywhere(self):
         top = ROOT.parent.parent

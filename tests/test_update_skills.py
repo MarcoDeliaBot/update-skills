@@ -546,6 +546,18 @@ class Telling(Base):
         self.assertEqual(out.read_text().count("demo"), 1)
         self.good("popup", **env)
         self.assertEqual(out.read_text().count("demo"), 2)
+        # "Tomorrow": silence, also for news; then a new one, once.
+        file = next(self.home.rglob("popup.json"))
+        put_off = "import sys; sys.path.insert(0, sys.argv[1]); import update_skills as u; u.tomorrow()"
+        subprocess.run([sys.executable, "-c", put_off, str(SCRIPT.parent)], env=self.env, check=True)
+        self.publish({"ref.md": "d\n"})
+        self.one()
+        self.good("popup", **env)
+        self.assertEqual(out.read_text().count("demo"), 2)
+        file.write_text(json.dumps({**json.loads(file.read_text()), "later": 1}))
+        for _ in range(2):
+            self.good("popup", **env)
+        self.assertEqual(out.read_text().count("demo"), 3)
         fake.write_text("#!/bin/sh\nexit 1\n")
         self.assertIn("not shown", self.good("popup", "--now", **env))
 
@@ -561,9 +573,9 @@ class Telling(Base):
             asked = u.request()
             self.assertTrue(3 < len(asked) < 60 and asked in u.WORDS[u_lang], (u_lang, asked))
             doc = xml.dom.minidom.parseString(u.toast('a "quoted" <head>', [("x & y", ["a", "b"]), ("one", ["one"])], "claude://code/new?q=a%20b&c=1"))
-            self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["claude://code/new?q=a%20b&c=1", "snooze", "dismiss"])
-            doc = xml.dom.minidom.parseString(u.toast("h", [("one", ["one"])], "update-skills:see?k=1&p=2", "update-skills:update?k=1&p=2"))
-            self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["update-skills:update?k=1&p=2", "update-skills:see?k=1&p=2", "snooze"])
+            self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["claude://code/new?q=a%20b&c=1", "dismiss"])
+            doc = xml.dom.minidom.parseString(u.toast("h", [("one", ["one"])], "update-skills:see?k=1&p=2", "update-skills:update?k=1&p=2", later="update-skills:later?k=1"))
+            self.assertEqual([a.getAttribute("arguments") for a in doc.getElementsByTagName("action")], ["update-skills:update?k=1&p=2", "update-skills:see?k=1&p=2", "update-skills:later?k=1"])
         u.language = lambda: "it"
         self.assertEqual(u.request(), "aggiorna le mie skill")
         for groups in ([(f"p{n}", [f"seo-{i}-{n}" for i in range(40)]) for n in range(30)], [(f"p{n}", [f"one{n}"]) for n in range(80)]):

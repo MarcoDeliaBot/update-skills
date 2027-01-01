@@ -16,7 +16,7 @@ On Windows the notification has buttons that work without a chat:
 
 - **Update** opens a window and installs at once every update that needs no decision. It leaves for you the copies that differ from the author's versions, those with something to know first (for example, it can download a program from the internet), and those that need their project's own installer.
 - **See what changes** opens the same window and touches nothing. For each skill there is a short list of what changes, in plain words and in your language, with a button to update it. The code stays closed under "Technical details". After an update there is a button to undo it.
-- **Snooze** brings the notification back after 1 or 24 hours.
+- **Tomorrow** closes it. From 24 hours later a new one comes, with what is waiting at that moment.
 
 ![The window: skills by project, what changes in each, and the buttons to update or undo.](docs/images/window.png)
 
