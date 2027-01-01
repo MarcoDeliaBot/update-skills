@@ -178,8 +178,7 @@ class Work:
                 continue
             high = [s for s in out["signs"] if s["level"] == "high"]
             signs = [f"{s['where']}  {s['text']}" for s in high]
-            elsewhere = item["kind"] != "plugin" and any(s["sign"] == "needs-files-elsewhere" for s in out["signs"])
-            need = "claude.ai" if item["kind"] == "claude.ai" else "installer" if elsewhere else "signs" if signs else "edits" if out["your_edits"] else ""
+            need = "claude.ai" if item["kind"] == "claude.ai" else "installer" if out["needs_its_installer"] else "signs" if signs else "edits" if out["your_edits"] else ""
             files = len(out["added"]) + len(out["removed"]) + len(out["changed"])
             self.set(k, need=need, signs=signs, know=list(dict.fromkeys(s["sign"] for s in high)), titles=[t[11:] for t in out["versions"]][:8], files=files, to=out["to"],
                      link=compare_page(r), new=[f"{s['sign']}: {s['where']}" for s in out["signs"] if s["level"] != "high"][:12])
@@ -240,7 +239,7 @@ class Work:
 
     def renew(self, ids):
         for k in ids:
-            self.set(k, state="updating")
+            self.set(k, state="updating", step="get", part=.1)
             try:
                 with self.repos[self.rows[k]["url"]]:
                     item, r = self.fresh(k)
@@ -251,24 +250,34 @@ class Work:
                         raise u.Stop("a newer version came out meanwhile: open this window again to see it")
                     way = u.other_way(item)
                     if way:
-                        self.its_own_program(item, way)
+                        self.its_own_program(item, way, k)
                         self.set(k, state="done", undo=False)
                         continue
-                    out = u.renew(item, r, project=self.project, auto=self.alone)
+                    out = u.renew(item, r, project=self.project, auto=self.alone, tell=lambda step: self.set(k, step=step, part={"put": .6, "look": .8}[step]))
                     if not out["updated"]:
                         raise u.Stop("the files do not match the new version")
                     self.set(k, state="done", undo=not r["edited"] and not r.get("untouched"))
             except Exception as e:
                 self.set(k, state="failed", why=reason(e))
 
-    def its_own_program(self, item, way):
-        for c in way:
+    def its_own_program(self, item, way, k):
+        known = u.installer(item)
+        if known and os.name == "nt":  # a program in use would be left half replaced: Windows lets nobody rename its folder
+            aside = known[0].with_name(known[0].name + ".in-use")
+            try:
+                known[0].rename(aside)
+                aside.rename(known[0])
+            except OSError:
+                raise u.Stop(f"{known[0].name} is running: close the programs that use it, then try again")
+        for n, c in enumerate(way):
+            self.set(k, step="put", part=.2 + .6 * n / len(way))
             exe = shutil.which(c[0])
             if not exe:
                 raise u.Stop(f"{c[0]} was not found")
             p = subprocess.run([exe, *c[1:]], stdin=subprocess.DEVNULL, capture_output=True, timeout=300, cwd=Path.home(), **HIDDEN)
             if p.returncode:
                 raise u.Stop((p.stderr or p.stdout).decode("utf-8", "replace").strip()[-300:] or f"{c[0]} failed")
+        self.set(k, step="look", part=.8)
         with self.lock:
             state = u.load_state()
             item = u.pick(u.installed(self.project), item["id"])

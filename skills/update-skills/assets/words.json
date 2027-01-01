@@ -1,6 +1,6 @@
 {
  "en": {
-  "update": "Update", "later": "Tomorrow",
+  "update": "Update", "later": "Tomorrow", "get": "Downloading", "put": "Installing", "look": "Checking", "auto_when": "Updates by itself from {n}",
   "all": "Update all: {n}",
   "title": "Skills with a new version: {n}",
   "reading": "Reading what changes",
@@ -35,7 +35,7 @@
   "auto_done": "Updated by themselves: {n}"
  },
  "it": {
-  "update": "Aggiorna", "later": "Domani",
+  "update": "Aggiorna", "later": "Domani", "get": "Scarico", "put": "Installo", "look": "Controllo", "auto_when": "Si aggiorna da sola dal {n}",
   "all": "Aggiorna tutte: {n}",
   "title": "Skill con una versione nuova: {n}",
   "reading": "Leggo cosa cambia",
@@ -70,7 +70,7 @@
   "auto_done": "Aggiornate da sole: {n}"
  },
  "es": {
-  "update": "Actualizar", "later": "Mañana",
+  "update": "Actualizar", "later": "Mañana", "get": "Descargando", "put": "Instalando", "look": "Comprobando", "auto_when": "Se actualiza sola a partir del {n}",
   "all": "Actualizar todas: {n}",
   "title": "Skills con una versión nueva: {n}",
   "reading": "Leyendo qué cambia",
@@ -105,7 +105,7 @@
   "auto_done": "Actualizadas solas: {n}"
  },
  "fr": {
-  "update": "Mettre à jour", "later": "Demain",
+  "update": "Mettre à jour", "later": "Demain", "get": "Téléchargement", "put": "Installation", "look": "Vérification", "auto_when": "Se met à jour seule à partir du {n}",
   "all": "Tout mettre à jour : {n}",
   "title": "Skills avec une nouvelle version : {n}",
   "reading": "Lecture des changements",
@@ -140,7 +140,7 @@
   "auto_done": "Mises à jour automatiquement : {n}"
  },
  "de": {
-  "update": "Aktualisieren", "later": "Morgen",
+  "update": "Aktualisieren", "later": "Morgen", "get": "Wird geladen", "put": "Wird installiert", "look": "Wird geprüft", "auto_when": "Aktualisiert sich von selbst ab {n}",
   "all": "Alle aktualisieren: {n}",
   "title": "Skills mit neuer Version: {n}",
   "reading": "Änderungen werden gelesen",
@@ -175,7 +175,7 @@
   "auto_done": "Automatisch aktualisiert: {n}"
  },
  "pt": {
-  "update": "Atualizar", "later": "Amanhã",
+  "update": "Atualizar", "later": "Amanhã", "get": "Baixando", "put": "Instalando", "look": "Verificando", "auto_when": "Atualiza-se sozinha a partir de {n}",
   "all": "Atualizar todas: {n}",
   "title": "Skills com uma versão nova: {n}",
   "reading": "A ler o que muda",
@@ -210,7 +210,7 @@
   "auto_done": "Atualizadas sozinhas: {n}"
  },
  "nl": {
-  "update": "Bijwerken", "later": "Morgen",
+  "update": "Bijwerken", "later": "Morgen", "get": "Downloaden", "put": "Installeren", "look": "Controleren", "auto_when": "Werkt zichzelf bij vanaf {n}",
   "all": "Alles bijwerken: {n}",
   "title": "Skills met een nieuwe versie: {n}",
   "reading": "Wijzigingen worden gelezen",
@@ -245,7 +245,7 @@
   "auto_done": "Automatisch bijgewerkt: {n}"
  },
  "pl": {
-  "update": "Aktualizuj", "later": "Jutro",
+  "update": "Aktualizuj", "later": "Jutro", "get": "Pobieranie", "put": "Instalowanie", "look": "Sprawdzanie", "auto_when": "Zaktualizuje się sama od {n}",
   "all": "Aktualizuj wszystkie: {n}",
   "title": "Skille z nową wersją: {n}",
   "reading": "Czytam zmiany",
@@ -280,7 +280,7 @@
   "auto_done": "Zaktualizowane automatycznie: {n}"
  },
  "cs": {
-  "update": "Aktualizovat", "later": "Zítra",
+  "update": "Aktualizovat", "later": "Zítra", "get": "Stahuje se", "put": "Instaluje se", "look": "Kontroluje se", "auto_when": "Aktualizuje se sama od {n}",
   "all": "Aktualizovat vše: {n}",
   "title": "Skilly s novou verzí: {n}",
   "reading": "Čtu změny",
@@ -315,7 +315,7 @@
   "auto_done": "Aktualizováno automaticky: {n}"
  },
  "ro": {
-  "update": "Actualizează", "later": "Mâine",
+  "update": "Actualizează", "later": "Mâine", "get": "Se descarcă", "put": "Se instalează", "look": "Se verifică", "auto_when": "Se actualizează singur din {n}",
   "all": "Actualizează tot: {n}",
   "title": "Skill-uri cu o versiune nouă: {n}",
   "reading": "Citesc ce se schimbă",
@@ -350,7 +350,7 @@
   "auto_done": "Actualizate automat: {n}"
  },
  "hu": {
-  "update": "Frissítés", "later": "Holnap",
+  "update": "Frissítés", "later": "Holnap", "get": "Letöltés", "put": "Telepítés", "look": "Ellenőrzés", "auto_when": "Magától frissül ettől a naptól: {n}",
   "all": "Összes frissítése: {n}",
   "title": "Új verzióval rendelkező skillek: {n}",
   "reading": "Változások olvasása",
@@ -385,7 +385,7 @@
   "auto_done": "Automatikusan frissült: {n}"
  },
  "el": {
-  "update": "Ενημέρωση", "later": "Αύριο",
+  "update": "Ενημέρωση", "later": "Αύριο", "get": "Λήψη", "put": "Εγκατάσταση", "look": "Έλεγχος", "auto_when": "Ενημερώνεται μόνο του από {n}",
   "all": "Ενημέρωση όλων: {n}",
   "title": "Skills με νέα έκδοση: {n}",
   "reading": "Ανάγνωση αλλαγών",
@@ -420,7 +420,7 @@
   "auto_done": "Ενημερώθηκαν αυτόματα: {n}"
  },
  "sv": {
-  "update": "Uppdatera", "later": "I morgon",
+  "update": "Uppdatera", "later": "I morgon", "get": "Hämtar", "put": "Installerar", "look": "Kontrollerar", "auto_when": "Uppdateras av sig själv från {n}",
   "all": "Uppdatera alla: {n}",
   "title": "Skills med en ny version: {n}",
   "reading": "Läser ändringarna",
@@ -455,7 +455,7 @@
   "auto_done": "Uppdaterade automatiskt: {n}"
  },
  "da": {
-  "update": "Opdater", "later": "I morgen",
+  "update": "Opdater", "later": "I morgen", "get": "Henter", "put": "Installerer", "look": "Kontrollerer", "auto_when": "Opdateres af sig selv fra {n}",
   "all": "Opdater alle: {n}",
   "title": "Skills med en ny version: {n}",
   "reading": "Læser ændringerne",
@@ -490,7 +490,7 @@
   "auto_done": "Opdateret automatisk: {n}"
  },
  "nb": {
-  "update": "Oppdater", "later": "I morgen",
+  "update": "Oppdater", "later": "I morgen", "get": "Laster ned", "put": "Installerer", "look": "Kontrollerer", "auto_when": "Oppdateres av seg selv fra {n}",
   "all": "Oppdater alle: {n}",
   "title": "Skills med en ny versjon: {n}",
   "reading": "Leser endringene",
@@ -525,7 +525,7 @@
   "auto_done": "Oppdatert automatisk: {n}"
  },
  "fi": {
-  "update": "Päivitä", "later": "Huomenna",
+  "update": "Päivitä", "later": "Huomenna", "get": "Ladataan", "put": "Asennetaan", "look": "Tarkistetaan", "auto_when": "Päivittyy itsestään alkaen {n}",
   "all": "Päivitä kaikki: {n}",
   "title": "Skillit, joista on uusi versio: {n}",
   "reading": "Luetaan muutoksia",
@@ -560,7 +560,7 @@
   "auto_done": "Päivitetty automaattisesti: {n}"
  },
  "ru": {
-  "update": "Обновить", "later": "Завтра",
+  "update": "Обновить", "later": "Завтра", "get": "Загрузка", "put": "Установка", "look": "Проверка", "auto_when": "Обновится само начиная с {n}",
   "all": "Обновить все: {n}",
   "title": "Навыки с новой версией: {n}",
   "reading": "Читаю изменения",
@@ -595,7 +595,7 @@
   "auto_done": "Обновлено автоматически: {n}"
  },
  "uk": {
-  "update": "Оновити", "later": "Завтра",
+  "update": "Оновити", "later": "Завтра", "get": "Завантаження", "put": "Встановлення", "look": "Перевірка", "auto_when": "Оновиться само починаючи з {n}",
   "all": "Оновити всі: {n}",
   "title": "Навички з новою версією: {n}",
   "reading": "Читаю зміни",
@@ -630,7 +630,7 @@
   "auto_done": "Оновлено автоматично: {n}"
  },
  "tr": {
-  "update": "Güncelle", "later": "Yarın",
+  "update": "Güncelle", "later": "Yarın", "get": "İndiriliyor", "put": "Kuruluyor", "look": "Denetleniyor", "auto_when": "Kendiliğinden güncellenme başlangıcı: {n}",
   "all": "Tümünü güncelle: {n}",
   "title": "Yeni sürümü olan skill'ler: {n}",
   "reading": "Değişiklikler okunuyor",
@@ -665,7 +665,7 @@
   "auto_done": "Kendiliğinden güncellenen: {n}"
  },
  "ar": {
-  "update": "تحديث", "later": "غدًا",
+  "update": "تحديث", "later": "غدًا", "get": "جارٍ التنزيل", "put": "جارٍ التثبيت", "look": "جارٍ التحقق", "auto_when": "تُحدَّث تلقائيًا ابتداءً من {n}",
   "all": "تحديث الكل: {n}",
   "title": "المهارات التي لها إصدار جديد: {n}",
   "reading": "جارٍ قراءة التغييرات",
@@ -700,7 +700,7 @@
   "auto_done": "تم تحديثها تلقائيًا: {n}"
  },
  "he": {
-  "update": "עדכון", "later": "מחר",
+  "update": "עדכון", "later": "מחר", "get": "מוריד", "put": "מתקין", "look": "בודק", "auto_when": "מתעדכן מעצמו החל מ-{n}",
   "all": "עדכון הכול: {n}",
   "title": "סקילים עם גרסה חדשה: {n}",
   "reading": "קורא את השינויים",
@@ -735,7 +735,7 @@
   "auto_done": "עודכנו אוטומטית: {n}"
  },
  "hi": {
-  "update": "अपडेट करें", "later": "कल",
+  "update": "अपडेट करें", "later": "कल", "get": "डाउनलोड हो रहा है", "put": "इंस्टॉल हो रहा है", "look": "जाँच हो रही है", "auto_when": "{n} से अपने आप अपडेट होगा",
   "all": "सभी अपडेट करें: {n}",
   "title": "नए संस्करण वाली स्किल: {n}",
   "reading": "बदलाव पढ़े जा रहे हैं",
@@ -770,7 +770,7 @@
   "auto_done": "अपने आप अपडेट हुईं: {n}"
  },
  "id": {
-  "update": "Perbarui", "later": "Besok",
+  "update": "Perbarui", "later": "Besok", "get": "Mengunduh", "put": "Memasang", "look": "Memeriksa", "auto_when": "Diperbarui sendiri mulai {n}",
   "all": "Perbarui semua: {n}",
   "title": "Skill dengan versi baru: {n}",
   "reading": "Membaca perubahan",
@@ -805,7 +805,7 @@
   "auto_done": "Diperbarui otomatis: {n}"
  },
  "vi": {
-  "update": "Cập nhật", "later": "Ngày mai",
+  "update": "Cập nhật", "later": "Ngày mai", "get": "Đang tải xuống", "put": "Đang cài đặt", "look": "Đang kiểm tra", "auto_when": "Tự cập nhật từ {n}",
   "all": "Cập nhật tất cả: {n}",
   "title": "Skill có phiên bản mới: {n}",
   "reading": "Đang đọc thay đổi",
@@ -840,7 +840,7 @@
   "auto_done": "Đã tự động cập nhật: {n}"
  },
  "th": {
-  "update": "อัปเดต", "later": "พรุ่งนี้",
+  "update": "อัปเดต", "later": "พรุ่งนี้", "get": "กำลังดาวน์โหลด", "put": "กำลังติดตั้ง", "look": "กำลังตรวจสอบ", "auto_when": "อัปเดตเองตั้งแต่ {n}",
   "all": "อัปเดตทั้งหมด: {n}",
   "title": "สกิลที่มีเวอร์ชันใหม่: {n}",
   "reading": "กำลังอ่านการเปลี่ยนแปลง",
@@ -875,7 +875,7 @@
   "auto_done": "อัปเดตอัตโนมัติแล้ว: {n}"
  },
  "ja": {
-  "update": "更新", "later": "明日",
+  "update": "更新", "later": "明日", "get": "ダウンロード中", "put": "インストール中", "look": "確認中", "auto_when": "{n}以降に自動で更新されます",
   "all": "すべて更新：{n}",
   "title": "新しいバージョンがあるスキル：{n}",
   "reading": "変更点を読み込み中",
@@ -910,7 +910,7 @@
   "auto_done": "自動で更新：{n}"
  },
  "ko": {
-  "update": "업데이트", "later": "내일",
+  "update": "업데이트", "later": "내일", "get": "다운로드 중", "put": "설치 중", "look": "확인 중", "auto_when": "{n}부터 자동으로 업데이트됩니다",
   "all": "모두 업데이트: {n}",
   "title": "새 버전이 있는 스킬: {n}",
   "reading": "변경 사항을 읽는 중",
@@ -945,7 +945,7 @@
   "auto_done": "자동 업데이트됨: {n}"
  },
  "zh": {
-  "update": "更新", "later": "明天",
+  "update": "更新", "later": "明天", "get": "正在下载", "put": "正在安装", "look": "正在检查", "auto_when": "从 {n} 起自动更新",
   "all": "全部更新：{n}",
   "title": "有新版本的技能：{n}",
   "reading": "正在读取变化",

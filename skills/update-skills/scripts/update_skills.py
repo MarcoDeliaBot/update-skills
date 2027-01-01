@@ -543,13 +543,26 @@ def differences(files, tree):
     return edited, extra, missing
 
 
+BLANK = re.compile(r"\{\{\s*[A-Z][A-Z0-9_]+\s*\}\}")
+
+
+def filled(form, text):
+    """Some projects publish SKILL.md as a form, and their installer writes the version number, or a whole table, in it. That is not an edit by the user."""
+    form, text = form.replace("\r\n", "\n").strip(), text.replace("\r\n", "\n").strip()
+    parts = BLANK.split(form)
+    alone = [a.endswith("\n") and b.startswith("\n") for a, b in zip(parts, parts[1:])]  # a blank with a line of its own can hold many lines
+    rx = re.escape(parts[0]) + "".join((r"[\s\S]{0,20000}?" if a else r"[^\n]{0,200}?") + re.escape(b) for a, b in zip(alone, parts[1:]))
+    return len(parts) > 1 and re.fullmatch(rx, text) is not None
+
+
 def same_words(repo, folder, blob):
     """claude.ai, gh and `package` rewrite the header of SKILL.md (quotes, their own lines). That is not an edit by the user."""
     def parts(text):
         head, body = frontmatter(text.replace("\r\n", "\n"))
         return {k: v for k, v in head.items() if v and not k.startswith("metadata.github-") and k != "metadata.source"}, body.strip()
     there = repo.blob(blob).decode("utf-8", "replace")
-    return parts(there) == parts((Path(folder) / "SKILL.md").read_text(encoding="utf-8", errors="replace"))
+    here = (Path(folder) / "SKILL.md").read_text(encoding="utf-8", errors="replace")
+    return parts(there) == parts(here) or filled(there, here)
 
 
 def compare(repo, item, path, before=None):
@@ -722,15 +735,20 @@ def still(item, old, mark=None):
     return old["mark"] == (mark or fingerprint(item["path"])) and head_now(o["url"], o.get("ref")) == old["head"]
 
 
+RULES = 2  # one more each time that "edited here" is decided in another way: then those results are looked at again
+
+
 def check_one(item, state, force=False):
     old = state["results"].get(item["id"], {})
     if not item["origin"]:
         return {"status": "unknown", "why": "its origin was not found"}
     if item["kind"] == "plugin":
         return compare_plugin(item)
+    if installer(item):
+        item = {**item, "origin": {**item["origin"], "ref": newest_tag(item["origin"]["url"])}}
     o = item["origin"]
     mark = fingerprint(item["path"])
-    if not force and still(item, old, mark) and not (old.get("status") == "update-edited" and "untouched" not in old):  # results of an older Update Skills
+    if not force and still(item, old, mark) and not ("edited" in old.get("status", "") and old.get("rules") != RULES):  # "edited" said by an older Update Skills
         return {**old, "at": int(time.time())}  # nothing moved on either side: no download
     with opened(o["url"], o.get("ref")) as repo:
         path = repo.locate(item["name"], o.get("path"), item["path"])
@@ -738,7 +756,7 @@ def check_one(item, state, force=False):
             return {"status": "gone", "why": "it is no longer in its repository", "url": o["url"]}
         same_place = old.get("url") == o["url"] and old.get("path") == path
         r = compare(repo, item, path, old.get("base") if same_place else None)
-        r.update(url=o["url"], ref=o.get("ref"), path=path, head=repo.head, mark=mark)
+        r.update(url=o["url"], ref=o.get("ref"), path=path, head=repo.head, mark=mark, rules=RULES)
         if o.get("path") and o["path"] != path:
             r["moved_from"] = o["path"]
         if r["versions"]:
@@ -852,10 +870,12 @@ def review(item, r, note=True):
         old = repo.tree(r["base"], r["path"]) if r["base"] else {}
         new = repo.tree(r["latest"], r["path"])
         signs = risks(repo, r["path"], old, new)
-        for f in r["edited"]:  # a form that the project's installer fills in: not an edit of the user, and the bare new version would be left unfilled
+        form = False
+        for f in {"SKILL.md", *r["edited"]}:  # a form that the project's installer fills in: the bare new version would be left unfilled
             mine = Path(item["path"], *f.split("/"))
-            blank = re.compile(rb"\{\{\s*[A-Z][A-Z0-9_]+\s*\}\}")
-            if f in new and mine.is_file() and blank.search(repo.blob(new[f][0])) and not blank.search(mine.read_bytes()):
+            read = lambda data: data.decode("utf-8", "replace")
+            if f in new and mine.is_file() and BLANK.search(read(repo.blob(new[f][0]))) and not BLANK.search(read(mine.read_bytes())):
+                form = True
                 signs.append({"level": "look", "sign": "needs-files-elsewhere", "where": f, "text": "filled in by the project's installer"})
         diff = git(["diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", r["base"], r["latest"], "--",
                     r["path"]], repo.dir) if r["base"] else ""
@@ -864,10 +884,11 @@ def review(item, r, note=True):
            "published_less_than_3_days_ago": time.time() - when < FRESH, "versions": [f"{day(v['time'])} {v['subject']}" for v in r.get("versions", [])[:20]],
            "added": sorted(f for f in new if f not in old), "removed": sorted(f for f in old if f not in new),
            "changed": sorted(f for f in new if f in old and old[f] != new[f]), "your_edits": r["edited"], "your_files": r["extra"], "signs": signs}
-    elsewhere = item["kind"] != "plugin" and any(s["sign"] == "needs-files-elsewhere" for s in signs)
+    elsewhere = item["kind"] != "plugin" and not installer(item) and any(s["sign"] == "needs-files-elsewhere" for s in signs)
+    out["needs_its_installer"] = elsewhere
     with LOCK if note else contextlib.nullcontext():
         state = load_state()
-        state["reviewed"][item["id"]] = {"to": r["latest"], "high": any(s["level"] == "high" for s in signs), "installer": elsewhere}
+        state["reviewed"][item["id"]] = {"to": r["latest"], "high": any(s["level"] == "high" for s in signs), "installer": elsewhere, "form": form and elsewhere}
         if note:
             write_json(STATE, state)
     return out, ["".join(c if c == "\t" or c.isprintable() and not hidden(c) else "\u25a1" for c in ln) for ln in diff.split("\n")]
@@ -1008,7 +1029,7 @@ def write_lock(item, path, commit, tree_id, published):
     write_json(item["lock"], lock)
 
 
-def install(item, r, target, discard=False):
+def install(item, r, target, discard=False, tell=lambda step: None):
     folder = Path(item["path"])
     # Outside the skills folder, so that a half-written skill is never loaded.
     work = Path(tempfile.mkdtemp(prefix=".update-skills-", dir=folder.parent.parent))
@@ -1019,6 +1040,7 @@ def install(item, r, target, discard=False):
             kept, extra = build(repo, r, item, target, fresh, discard)
             tree_id = repo.tree_id(target, r["path"])
             published = {f: repo.blob(sha) for f, (sha, _) in repo.tree(target, r["path"]).items() if PurePosixPath(f).name != "metadata.json"} if item["by"] == "npx" else {}
+        tell("put")
         if fingerprint(folder) != r["mark"]:
             raise Stop("the skill changed while working: run `check` again")
         swap(folder, fresh)
@@ -1029,8 +1051,34 @@ def install(item, r, target, discard=False):
     return kept, extra
 
 
+# Skills that come with a program, updated together with it. Only what was tried for real is here: {repository: (uv's name of the program, commands)}.
+# The program is replaced from outside, because one that replaces itself on Windows stops halfway (seen on a real computer). {ref} is the version that was shown.
+INSTALLERS = {"github.com/panniantong/agent-reach": ("agent-reach", [
+    ["uv", "tool", "install", "--force", "https://github.com/Panniantong/Agent-Reach/archive/refs/tags/{ref}.zip"], ["agent-reach", "update"]])}
+
+
+def installer(item):
+    """(folder of the program, commands) if this skill came with a program that is known here and installed on this computer."""
+    url = re.sub(r"^https?://|(\.git)?/?$", "", str((item.get("origin") or {}).get("url", ""))).lower()
+    if item["kind"] == "plugin" or url not in INSTALLERS:
+        return None
+    name, commands = INSTALLERS[url]
+    data = os.environ.get("APPDATA") if os.name == "nt" else os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
+    folder = Path(os.environ.get("UV_TOOL_DIR") or Path(data or Path.home(), "uv", "tools"), name)
+    return (folder, commands) if (folder / "uv-receipt.toml").is_file() and all(shutil.which(c[0]) for c in commands) else None
+
+
+def newest_tag(url):
+    """The last release: what is written in the repository after it reaches nobody through the installer."""
+    tags = re.findall(r"refs/tags/(v?(\d+(?:\.\d+)+))$", git(["ls-remote", "--tags", "--refs", "--", url], timeout=30) or "", re.M)
+    return max(tags, key=lambda t: [int(n) for n in t[1].split(".")])[0] if tags else None
+
+
 def other_way(item):
     """The commands of the program this skill belongs to, as lists of words."""
+    if installer(item):
+        ref = load_state()["results"].get(item["id"], {}).get("ref")
+        return [[w.replace("{ref}", ref) for w in c] for c in installer(item)[1]] if ref else None
     if item["by"] == "codex":
         return [["codex", "plugin", "marketplace", "upgrade", item["market"]], ["codex", "plugin", "add", f"{item['name']}@{item['market']}"]]
     if item["kind"] == "plugin":
@@ -1051,6 +1099,8 @@ def guard(a, state, item):
         raise Stop("that version was not shown yet: run `changes` and ask the user first")
     if seen.get("high") and not a.accept_signs:
         raise Stop("`changes` found serious signs: the user must decide after reading them, then use --accept-signs")
+    if seen.get("form"):
+        raise Stop("SKILL.md is a form that the project's own installer fills in: update it with that installer")
     return r
 
 
@@ -1068,11 +1118,11 @@ def cmd_update(a):
     return 0 if out["updated"] else 1
 
 
-def renew(item, r, discard=False, project=None, auto=False):
+def renew(item, r, discard=False, project=None, auto=False, tell=lambda step: None):
     """Install the version in r, look again at what is on the disk, and remember how to go back."""
     if item["kind"] == "claude.ai":
         raise Stop("this skill lives in the claude.ai account: use `package`, then the user uploads the file there")
-    kept, extra = install(item, r, r["latest"], discard)
+    kept, extra = install(item, r, r["latest"], discard, tell)
     past = {"before": r["base"], "after": r["latest"], "url": r["url"], "ref": r.get("ref"), "path": r["path"], "clean": not r["edited"] and not r.get("untouched"), "mark": fingerprint(item["path"]),
             "time": int(time.time()), "auto": auto}
     now = {**r, "base": r["latest"]}  # merged files match no version: remember which one they came from
@@ -1080,6 +1130,7 @@ def renew(item, r, discard=False, project=None, auto=False):
         state = load_state()
         state["history"][item["id"]], state["results"][item["id"]] = past, now
         write_json(STATE, state)
+    tell("look")
     item = pick(installed(project), item["id"])
     after = check_one({**item, "origin": {**item["origin"], "path": r["path"]}}, state, force=True)
     with LOCK:

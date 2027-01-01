@@ -28,7 +28,7 @@ In the window, tick **Update by themselves**: for everything, for the skills of 
 
 - It works once a day, when you open Claude Code, and tells you what it updated. For two weeks you can read what changed and undo it.
 - It takes only versions that have been public for at least 3 days.
-- It never decides for you: copies that differ from the author's versions, serious signs and skills that need their project's installer wait for you.
+- It never decides for you: copies that differ from the author's versions, serious signs and skills that need an installer that Update Skills does not know wait for you.
 
 On Mac and Linux the notification has no buttons. Ask Claude to open the window of Update Skills.
 

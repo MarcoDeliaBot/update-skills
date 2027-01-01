@@ -1,5 +1,12 @@
 # What changed
 
+## 0.7.5
+
+- While a skill is being updated you see the step, a bar and the seconds.
+- A version that is too recent says from which day it updates by itself.
+- Agent Reach updates with the button, or by itself: its own installer is started for you.
+- A skill that its installer fills in, for example with the version number, is no longer shown as old when it is up to date.
+
 ## 0.7.4
 
 - The notification has no "Update" button when all that waits needs its own project's installer.

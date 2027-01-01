@@ -35,13 +35,14 @@ p { margin:4px 0 0; max-width:68ch; overflow-wrap:anywhere } .soft { color:var(-
 .know { margin-top:12px; padding:10px 14px; background:var(--fill); border-radius:6px; max-width:68ch } h4 { font-size:15px; margin:0 } .know .points { font-size:15px }
 details { margin-top:6px; color:var(--soft); font-size:15px } summary { cursor:pointer; width:max-content; max-width:100%; padding:4px 0 } details ul { padding-inline-start:18px; list-style:disc } details a { color:inherit }
 pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--fill); padding:12px; border-radius:6px; margin:8px 0 0; font:13px/1.5 Consolas,ui-monospace,monospace; direction:ltr; text-align:left }
-.wait { background:var(--fill); color:transparent; border-radius:4px; user-select:none; width:min(100%,46ch) }
+.wait { color:var(--soft) } .go { width:180px; max-width:100%; text-align:start } .go b { display:block; font-variant-numeric:tabular-nums } .go i { display:block; height:6px; margin-top:6px; border-radius:3px; background:var(--fill); overflow:hidden } .go i::after { content:""; display:block; height:100%; width:100%; background:var(--act); transform:scaleX(var(--part)); transform-origin:0 50%; transition:transform .6s ease-out }
+[dir=rtl] .go i::after { transform-origin:100% 50% }
 #all[hidden], #off[hidden] { display:none } #off { background:var(--fill); font-weight:600 } #off .in { padding-block:12px }
 .auto { background:var(--fill); border-radius:8px; padding:16px 20px } .auto details { color:inherit; font-size:16px } .check { display:flex; align-items:center; gap:10px; min-height:32px; cursor:pointer; overflow-wrap:anywhere } .check input { width:20px; height:20px; flex:none; margin:0; accent-color:var(--act) } .big { font-weight:600; font-size:18px }
 .family { margin-top:10px } .auto .family ul { list-style:none; padding-inline-start:30px; columns:240px; column-gap:24px } .family li { break-inside:avoid }
 .fold { margin:0; color:inherit; font-size:16px; border-bottom:1px solid var(--line) } .fold > summary { width:auto; padding:14px 0 } .fold > summary h2 { display:inline; font-size:17px } .fold > p { margin:0 0 12px } .fold > .button { margin-bottom:12px } .fold .rows { padding-inline-start:0; list-style:none; border-top:1px solid var(--line) } .fold .rows > li:last-child { border-bottom:0 }
 @media (max-width:600px) { .in { padding-inline:16px } .rows > li { grid-template-columns:minmax(0,1fr) } .side { grid-row:auto; grid-column:1; flex-direction:row; align-items:center; text-align:start; margin-top:8px } #all { width:100% } }
-@media (prefers-reduced-motion:reduce) { #bar i { transition:none } }
+@media (prefers-reduced-motion:reduce) { #bar i, .go i::after { transition:none } }
 </style>
 </head>
 <body>
@@ -56,11 +57,15 @@ const D = %DATA%, W = D.words, $ = s => document.querySelector(s)
 const say = (k, n) => W[k].replace("{n}", n)
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const PLACES = {personal:"Claude Code", shared:"~/.agents/skills", codex:"Codex", cursor:"Cursor", plugin:"Plugin", "codex-plugin":"Codex plugin", "claude.ai":"claude.ai"}
+const young = x => Date.now() / 1000 - x.when < 259200
 const away = x => ["installer", "claude.ai"].includes(x.need), over = x => x.past || ["done", "undone"].includes(x.state)
 const easy = x => x.state == "ready" && !x.need, able = x => ["ready", "failed"].includes(x.state) && !away(x)
 // "Update all" takes first what needs no decision; once that is done, it is offered for the rest, with what is good to know in sight.
 const next = list => { const e = list.filter(easy); return e.length ? e : list.some(x => ["reading", "queued", "updating"].includes(x.state)) ? [] : list.filter(able) }
-let last = "", rows = [], drawn = {}
+let last = "", rows = [], drawn = {}, alone = new Set
+const since = {}  // when each update began, for the seconds: a number that moves says that it is not stuck
+const part = x => over(x) || x.state == "failed" ? 1 : x.state == "updating" ? x.part || 0 : 0
+const words = x => `${W[x.step] || W.updating} · ${Math.round((Date.now() - (since[x.id] ||= Date.now())) / 1000)} s`
 
 const post = (what, body) => fetch(what, {method:"POST", headers:{"X-Update-Skills":"1"}, body:JSON.stringify(body)}).then(tick)
 const update = list => post("update", {skills:Object.fromEntries(list.flatMap(x => x.ids.map(id => [id, x.to])))})
@@ -87,9 +92,9 @@ function row(x) {
   const list = (items, cls, en) => { const u = el("ul", cls); for (const t of items) { const i = el("li", "", t); if (en) { i.lang = "en"; i.dir = "ltr" } u.append(i) } return u }
   if (x.points.length) body.append(list(x.points, "points"))
   else if (x.plain && x.titles.length) body.append(list(x.titles.slice(0, 5), "points", true))
-  else if (x.state != "failed") { const w = el("p", "wait", W.reading); w.setAttribute("aria-hidden", "true"); body.append(w) }
+  else if (x.state != "failed") { body.append(el("p", "wait", W.reading)) }
   if (["ready", "failed"].includes(x.state)) {
-    const know = [x.twin && W.twin, ...(x.know || []).map(k => W[k]), x.edited && !away(x) && W.edits, Date.now() / 1000 - x.when < 259200 && W.recent].filter(Boolean)
+    const know = [x.twin && W.twin, ...(x.know || []).map(k => W[k]), x.edited && !away(x) && W.edits, young(x) && (alone.has(x.id) && !x.need ? `${W.recent}. ${say("auto_when", new Date((x.when + 259200) * 1000).toLocaleDateString(document.documentElement.lang, {day:"numeric", month:"long"}))}` : W.recent)].filter(Boolean)
     if (know.length) { const k = el("div", "know"); k.append(el("h4", "", W.know), list(know, "points")); body.append(k) }
   }
   if (x.titles.length || x.why) {
@@ -101,7 +106,10 @@ function row(x) {
     body.append(d)
   }
   if (able(x)) side.append(button(W.update, () => update([x])))
-  else if (x.state != "ready") side.append(el("b", x.state == "done" ? "good" : "soft", W[x.state]))
+  else if (x.state == "updating") {
+    const go = el("div", "go"), b = el("b", "", words(x)), bar = el("i"); go.dataset.id = x.id; bar.style.setProperty("--part", x.part || 0)
+    bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", x.name); bar.setAttribute("aria-valuenow", Math.round((x.part || 0) * 100)); go.append(b, bar); side.append(go)
+  } else if (x.state != "ready") side.append(el("b", x.state == "done" ? "good" : "soft", W[x.state]))
   if (x.state == "failed") side.prepend(el("b", "soft", W.failed))
   if (x.state == "done" && x.undo) side.append(button(W.undo, () => Promise.all(x.ids.map(id => post("undo", {skill:id})))))
   li.append(body, side); return li
@@ -133,7 +141,8 @@ function choice(c) {
 }
 
 function draw(view) {
-  rows = together(view.rows)
+  rows = together(view.rows); alone = new Set(view.choice.skills.filter(x => x.on).map(x => x.id))
+  for (const x of rows) if (x.state != "updating") delete since[x.id]
   const blocks = [["choice", view.choice, () => [choice(view.choice)]]], here = rows.filter(x => !over(x) && !(x.state == "ready" && away(x))), groups = byProject(here)
   for (const [name, list] of groups) blocks.push(["p:" + name, list, () => {
     const head = el("div", "head"), go = next(list); head.append(heading(name, list.length))
@@ -165,9 +174,9 @@ function draw(view) {
   const reading = count("reading"), moving = count("queued", "updating"), done = count("done"), failed = count("failed"), left = now.length - done
   $("h1").textContent = left ? say("title", left) : W.nothing
   const decide = rows.filter(x => x.state == "ready" && x.need && !away(x)).length
-  $("#now").textContent = [reading && `${W.reading}: ${now.length - reading} / ${now.length}`, moving && `${W.updating}: ${moving}`, done && `${W.done}: ${done}`, failed && `${W.failed}: ${failed}`,
+  $("#now").textContent = [reading && `${W.reading}: ${now.length - reading} / ${now.length}`, moving && `${W.updating}: ${done + failed} / ${done + failed + moving}`, done && `${W.done}: ${done}`, failed && `${W.failed}: ${failed}`,
     !reading && !moving && decide && say("decide", decide)].filter(Boolean).join(". ") + (done && !moving && !reading ? ". " + W.new_chats : "")
-  $("#bar i").style.transform = `scaleX(${now.length ? (moving ? done + failed : now.length - reading) / now.length : 1})`
+  $("#bar i").style.transform = `scaleX(${now.length ? (moving ? now.reduce((n, x) => n + part(x), 0) / now.filter(x => part(x) || x.state == "queued").length : (now.length - reading) / now.length) : 1})`
   const all = $("#all"); all.hidden = !go.length; all.textContent = say("all", go.length); all.onclick = () => { all.disabled = true; update(go).then(() => all.disabled = false) }
 }
 
@@ -182,6 +191,7 @@ async function tick() {
   } catch { $("#off .in").textContent = W.closed; $("#off").hidden = false }
   timer = setTimeout(tick, wait)
 }
+setInterval(() => { for (const g of document.querySelectorAll(".go")) { const x = rows.find(x => x.id == g.dataset.id); if (x) g.firstChild.textContent = words(x) } }, 1000)
 tick()
 </script>
 </body>

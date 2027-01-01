@@ -164,6 +164,38 @@ class Window(Base):
         x = self.row("ready")
         self.assertEqual((x["know"], len(x["signs"])), (["runs-from-internet"], 1))  # tests, data and comments do nothing
 
+    def test_a_form_that_is_up_to_date(self):
+        self.publish({"SKILL.md": MD + "version {{VERSION}}\n{{TABLE}}\nend\n"})
+        for text, status in (("version 1.6\n| a |\n| b |\nend\n", "current"), ("version 1.6\nmine\n| a |\nend, mine\n", "edited")):
+            self.install({"SKILL.md": MD + text, "ref.md": "a\n"})
+            self.link()
+            self.good("check")
+            self.assertEqual(self.one()["status"], status)
+
+    def test_an_installer_that_is_known_does_the_update(self):
+        d = self.install({"SKILL.md": MD + "version 1.1\n", "ref.md": "a\n"})
+        self.publish({"SKILL.md": MD + "version {{VERSION}}\n"})
+        self.publish({"ref.md": "b\n"})
+        subprocess.run(["git", "-C", str(self.repo), "tag", "v1.2"], check=True)
+        self.publish({"ref.md": "after the release\n"})  # not released yet: nobody gets it
+        self.link()
+        tools = self.home / "tools"
+        (tools / "demo").mkdir(parents=True)
+        (tools / "demo" / "uv-receipt.toml").write_text("")
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import update_skills as u, window as w; i = u.pick(u.installed(None), 'demo'); "
+                "put = 'import sys, pathlib; d = pathlib.Path(sys.argv[1]); (d / \"ref.md\").write_bytes(bytes([98, 10])); f = d / \"SKILL.md\"; f.write_bytes(f.read_bytes().replace(b\"1.1\", sys.argv[2][1:].encode()))'; "
+                "key = u.re.sub(r'^https?://|(\\.git)?/?$', '', i['origin']['url']).lower(); "
+                "u.INSTALLERS[key] = ('demo', [[sys.executable, '-c', put, i['path'], '{ref}']]); "
+                "s = u.load_state(); s['results'][i['id']] = {**u.check_one(i, s, force=True), 'at': 1e12}; u.write_json(u.STATE, s); "
+                "W = w.Work(None); steps = []; old = W.set; W.set = lambda k, **n: (steps.append(n['step']) if 'step' in n else None, old(k, **n)); "
+                "wait = lambda: [time.sleep(.1) for _ in iter(lambda: W.busy, 0)]; wait(); x = W.rows[i['id']]; print(x['need'] or 'easy'); "
+                "W.update([i['id']]); wait(); print(x['state'], x['why'], *steps)")
+        p = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], env={**self.env, "UV_TOOL_DIR": str(tools), "UPDATE_SKILLS_EXPLAIN": "off"}, cwd=self.project,
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(p.stdout.split(), ["easy", "done", "get", "put", "look"], p.stderr)
+        self.assertEqual((d / "ref.md").read_text(), "b\n")
+        self.assertIn("version 1.2", (d / "SKILL.md").read_text())
+
     def test_no_update_button_when_it_could_do_nothing(self):
         code = "import sys; sys.path.insert(0, sys.argv[1]); import update_skills as u; print(u.can_update(u.load_state()))"
         for text, answer in (("see ../other/x.md\n", "False"), ("more\n", "True")):
@@ -265,12 +297,12 @@ class Window(Base):
         words = json.loads((ROOT / "assets" / "words.json").read_text(encoding="utf-8"))
         p = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import update_skills as u; print(*u.WORDS)", str(SCRIPT.parent)], capture_output=True, text=True)
         self.assertEqual(set(words), set(p.stdout.split()))
-        used = set(re.findall(r"W\.(\w+)", (ROOT / "assets" / "window.html").read_text(encoding="utf-8"))) | {"update"}
+        used = set(re.findall(r"W\.(\w+)", (ROOT / "assets" / "window.html").read_text(encoding="utf-8"))) | {"update", "get", "put", "look"}
         used |= set(re.findall(r'"high", "([\w-]+)"', SCRIPT.read_text(encoding="utf-8")))
         for code, w in words.items():
             self.assertEqual(set(w), set(words["en"]), code)
             self.assertLessEqual(used, set(w))
-            self.assertEqual({k for k, v in w.items() if "{n}" in v}, {"all", "title", "decide", "elsewhere", "auto_pick", "auto_done"}, code)
+            self.assertEqual({k for k, v in w.items() if "{n}" in v}, {"all", "title", "decide", "elsewhere", "auto_pick", "auto_done", "auto_when"}, code)
 
 
 del Base
